@@ -28,3 +28,11 @@ Limites
 - Ce code n'a pas pu être testé sur les vrais sites depuis mon environnement
   (testé seulement sur des fichiers de démonstration). Si l'étape 4 échoue,
   copiez le message d'erreur de l'onglet Actions et envoyez-le moi.
+
+NOUVEAUTÉ : TEST DU MODÈLE SUR LE PASSÉ (backtest.py)
+- Il rejoue les 2 dernières saisons match par match, sans jamais utiliser le futur,
+  et mesure la justesse des probabilités. Il écrit backtest.json.
+- La tâche quotidienne le lance en même temps que update.py (rien à faire).
+- Dans l'application : Réglages > « Fiabilité du modèle » (visible une fois backtest.json créé).
+- Pour mettre à jour : remplacez dans votre dépôt les fichiers update.py, backtest.py, index.html
+  et .github/workflows/daily.yml par ceux de ce dossier, puis « Run workflow » dans Actions.

@@ -216,6 +216,10 @@ input[type=range]{padding:0;height:34px}
 
   <!-- ============ RÉGLAGES ============ -->
   <section id="tab-set" hidden>
+    <div class="card" id="btCard" hidden>
+      <h2>Fiabilité du modèle <span class="pill" id="btGen"></span></h2>
+      <div id="btBody"></div>
+    </div>
     <div class="card">
       <h2>Paramètres du modèle</h2>
       <div class="grid" id="setGrid"></div>
@@ -805,13 +809,22 @@ $('#fLeague').innerHTML=leagueOptions(null,true);
 buildTeamSelects();
 compute();
 renderFixtures();
-/* Chargement automatique de data.json (quand l'app est hébergée sur GitHub Pages) */
+/* Fiabilité : lecture de backtest.json (version hébergée) */
 (async function(){try{
-  const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;
-  const t=await r.text();const o=JSON.parse(t);
-  if(!o||!Array.isArray(o.teams)||!o.teams.length)return;
-  if(FIX.src==='db'&&FIX.gen===(o.generated||''))return;
-  $('#fxText').value=t;$('#fxGo').onclick();
+  const r=await fetch('backtest.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const b=await r.json();
+  if(!b||!b.matchs_testes)return;
+  const gain=(1-b.logloss_modele/b.logloss_reference)*100;
+  $('#btGen').textContent=b.genere;
+  $('#btBody').innerHTML='<p class="note" style="margin-top:0">Test sur '+b.matchs_testes+' matchs des 2 dernières saisons, sans jamais utiliser le futur.</p>'+
+   '<table><tr><td>Bon pronostic 1/N/2</td><td><b>'+pc(b.part_bon_pronostic)+'</b></td></tr>'+
+   '<tr><td>Erreur du modèle / de la simple fréquence</td><td><b>'+fx(b.logloss_modele,3)+'</b> / '+fx(b.logloss_reference,3)+' ('+(gain>=0?'−':'+')+fx(Math.abs(gain),1)+' %)</td></tr>'+
+   '<tr><td>Buts par match : prévus / réels</td><td><b>'+fx(b.buts_prevus_par_match,2)+'</b> / '+fx(b.buts_reels_par_match,2)+'</td></tr>'+
+   '<tr><td>Avantage du domicile conseillé</td><td><b>'+fx(b.meilleur_h,2)+'</b> (actuel '+fx(S.h,2)+')</td></tr>'+
+   '<tr><td>Échelle de buts conseillée</td><td><b>×'+fx(b.echelle_suggeree,2)+'</b></td></tr></table>'+
+   '<table style="margin-top:8px"><tr><th>Victoire domicile prévue</th><th>Matchs</th><th>Prévu</th><th>Réel</th></tr>'+
+   (b.etalonnage||[]).map(e=>'<tr><td>'+e.tranche+'</td><td>'+e.matchs+'</td><td>'+pc(e.prevu)+'</td><td>'+pc(e.reel)+'</td></tr>').join('')+'</table>'+
+   '<p class="note">Plus « prévu » et « réel » sont proches, plus les pourcentages sont fiables. Ces conseils sont à reporter à la main dans Réglages.</p>';
+  $('#btCard').hidden=false;
 }catch(e){}})();
 </script>
 </body>

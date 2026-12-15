@@ -94,4 +94,5 @@ def main():
     with open("data.json", "w", encoding="utf-8") as f: json.dump(out, f, ensure_ascii=False, separators=(",",":"))
     print(len(matchs), "matchs,", len(teams), "équipes,", len(fixtures), "matchs à venir")
 
-main()
+if __name__ == "__main__":
+    main()
