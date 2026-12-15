@@ -1,0 +1,30 @@
+VERSION AUTOMATIQUE (GitHub gratuit)
+====================================
+Contenu : index.html (l'application), update.py (met à jour les données),
+.github/workflows/daily.yml (lance update.py chaque jour à 06:00 UTC).
+
+Mise en place (une seule fois, ~10 minutes, depuis un ordinateur de préférence)
+1. Créez un compte gratuit sur github.com.
+2. Bouton « New repository » : nom xg-calculateur, Public, puis « Create repository ».
+3. « uploading an existing file » : glissez TOUT le contenu de ce dossier
+   (index.html, update.py, LISEZMOI.txt ET le dossier .github).
+   Si le dossier .github ne se glisse pas : « Add file > Create new file »,
+   tapez  .github/workflows/daily.yml  comme nom et collez le contenu du fichier.
+   Puis « Commit changes ».
+4. Onglet « Actions » : acceptez de les activer, ouvrez « Mise à jour quotidienne »,
+   cliquez « Run workflow ». Après ~1 minute, un fichier data.json apparaît dans le dépôt.
+5. Onglet « Settings > Pages » : Source = « Deploy from a branch », Branch = main, dossier / (root), Save.
+6. Après 1-2 minutes, votre application est sur https://VOTRENOM.github.io/xg-calculateur/
+   Ouvrez-la : elle charge data.json toute seule. Ajoutez-la à l'écran d'accueil du téléphone.
+
+Ensuite : chaque jour à 06:00 UTC, GitHub relance update.py, met data.json à jour,
+et l'application affiche les nouveaux matchs et forces d'équipes sans que vous fassiez rien.
+
+Limites
+- Matchs à venir : championnats seulement (fichier fixtures.csv de football-data.co.uk).
+  Coupes nationales et coupes d'Europe : à ajouter à la main dans le calculateur.
+- Pression par défaut 15 % et aucune absence : à régler dans « Détails » avant de calculer.
+- xG estimés à partir des tirs (pas de vrais xG).
+- Ce code n'a pas pu être testé sur les vrais sites depuis mon environnement
+  (testé seulement sur des fichiers de démonstration). Si l'étape 4 échoue,
+  copiez le message d'erreur de l'onglet Actions et envoyez-le moi.
