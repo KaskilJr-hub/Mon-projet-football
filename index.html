@@ -254,6 +254,24 @@ const LEAGUES=[
  {id:'BEL',name:'Pro League',country:'Belgique',avg:1.45,str:0.72},
  {id:'TUR',name:'Süper Lig',country:'Turquie',avg:1.45,str:0.70},
  {id:'SCO',name:'Scottish Premiership',country:'Écosse',avg:1.35,str:0.65},
+ {id:'ENG2',name:'Championship',country:'Angleterre (D2)',avg:1.35,str:0.72},
+ {id:'ESP2',name:'Segunda División',country:'Espagne (D2)',avg:1.15,str:0.62},
+ {id:'ITA2',name:'Serie B',country:'Italie (D2)',avg:1.20,str:0.60},
+ {id:'GER2',name:'2. Bundesliga',country:'Allemagne (D2)',avg:1.45,str:0.62},
+ {id:'FRA2',name:'Ligue 2',country:'France (D2)',avg:1.25,str:0.58},
+ {id:'SCO2',name:'Scottish Championship',country:'Écosse (D2)',avg:1.40,str:0.50},
+ {id:'GRE',name:'Super League grecque',country:'Grèce',avg:1.15,str:0.62},
+ {id:'AUT',name:'Bundesliga autrichienne',country:'Autriche',avg:1.50,str:0.65},
+ {id:'SUI',name:'Super League suisse',country:'Suisse',avg:1.55,str:0.62},
+ {id:'DEN',name:'Superliga danoise',country:'Danemark',avg:1.45,str:0.63},
+ {id:'SWE',name:'Allsvenskan',country:'Suède',avg:1.45,str:0.55},
+ {id:'NOR',name:'Eliteserien',country:'Norvège',avg:1.60,str:0.55},
+ {id:'POL',name:'Ekstraklasa',country:'Pologne',avg:1.35,str:0.52},
+ {id:'BRA',name:'Brasileirão',country:'Brésil',avg:1.20,str:0.75},
+ {id:'ARG',name:'Liga argentine',country:'Argentine',avg:1.10,str:0.70},
+ {id:'USA',name:'MLS',country:'États-Unis',avg:1.50,str:0.58},
+ {id:'MEX',name:'Liga MX',country:'Mexique',avg:1.45,str:0.62},
+ {id:'JPN',name:'J1 League',country:'Japon',avg:1.40,str:0.58},
  {id:'OTH',name:'Autre championnat',country:'—',avg:1.40,str:0.60}
 ];
 const CUPS={
@@ -266,9 +284,12 @@ const CUPS={
  NED:['KNVB Beker','Johan Cruyff Shield'],
  BEL:['Coupe de Belgique','Supercoupe de Belgique'],
  TUR:['Coupe de Turquie','Supercoupe de Turquie'],
- SCO:['Scottish Cup','Scottish League Cup']
+ SCO:['Scottish Cup','Scottish League Cup'],
+ GRE:['Coupe de Grèce'], AUT:['ÖFB-Cup'], SUI:['Coupe de Suisse'], DEN:['Coupe du Danemark'],
+ SWE:['Svenska Cupen'], NOR:['NM-cupen'], POL:['Puchar Polski'],
+ BRA:['Copa do Brasil'], ARG:['Copa Argentina'], USA:['US Open Cup'], MEX:['Copa MX'], JPN:["Coupe de l'Empereur"]
 };
-const EURO=['Ligue des champions','Ligue Europa','Ligue Conférence','Supercoupe de l\'UEFA','Coupe intercontinentale','Coupe du monde des clubs'];
+const EURO=['Ligue des champions','Ligue Europa','Ligue Conférence','Supercoupe de l\'UEFA','Coupe intercontinentale','Coupe du monde des clubs','Copa Libertadores','Copa Sudamericana'];
 const COMPS=[];
 LEAGUES.filter(l=>l.id!=='OTH').forEach(l=>COMPS.push({id:'L-'+l.id,name:l.name,group:'Championnats',lg:l.id}));
 LEAGUES.filter(l=>l.id!=='OTH').forEach(l=>(CUPS[l.id]||[]).forEach((c,i)=>COMPS.push({id:'C-'+l.id+i,name:c,group:'Coupes – '+l.country,lg:l.id})));

@@ -3,8 +3,15 @@
 Bibliothèque standard uniquement. Lancé chaque jour par GitHub Actions."""
 import csv, io, json, os, sys, datetime as dt, urllib.request, collections
 
-LIGUES = {"E0":"ENG","SP1":"ESP","I1":"ITA","D1":"GER","F1":"FRA","P1":"POR","N1":"NED","B1":"BEL","T1":"TUR","SC0":"SCO"}
-NOMS = {"ENG":"Premier League","ESP":"La Liga","ITA":"Serie A","GER":"Bundesliga","FRA":"Ligue 1","POR":"Liga Portugal","NED":"Eredivisie","BEL":"Pro League","TUR":"Süper Lig","SCO":"Scottish Premiership"}
+LIGUES = {"E0":"ENG","SP1":"ESP","I1":"ITA","D1":"GER","F1":"FRA","P1":"POR","N1":"NED","B1":"BEL","T1":"TUR","SC0":"SCO",
+          # deuxièmes divisions et Grèce (même format que les championnats principaux)
+          "E1":"ENG2","SP2":"ESP2","I2":"ITA2","D2":"GER2","F2":"FRA2","G1":"GRE","SC1":"SCO2"}
+# autres championnats (format « new/ » de football-data : pas de tirs, xG = buts)
+EXTRA = {"AUT":"AUT","SWZ":"SUI","DNK":"DEN","SWE":"SWE","NOR":"NOR","POL":"POL","BRA":"BRA","ARG":"ARG","USA":"USA","MEX":"MEX","JPN":"JPN"}
+TOUS = list(LIGUES.values()) + list(EXTRA.values())
+NOMS = {"ENG2":"Championship","ESP2":"Segunda División","ITA2":"Serie B","GER2":"2. Bundesliga","FRA2":"Ligue 2","GRE":"Super League grecque","SCO2":"Scottish Championship",
+ "AUT":"Bundesliga autrichienne","SUI":"Super League suisse","DEN":"Superliga danoise","SWE":"Allsvenskan","NOR":"Eliteserien","POL":"Ekstraklasa","BRA":"Brasileirão","ARG":"Liga argentine","USA":"MLS","MEX":"Liga MX","JPN":"J1 League",
+ "ENG":"Premier League","ESP":"La Liga","ITA":"Serie A","GER":"Bundesliga","FRA":"Ligue 1","POR":"Liga Portugal","NED":"Eredivisie","BEL":"Pro League","TUR":"Süper Lig","SCO":"Scottish Premiership"}
 DEMI_VIE=300; XG_CADRE=0.26; XG_AUTRE=0.035; RETRAIT=10; JOURS_AVANT=10
 SRC=os.environ.get("SRC_DIR")  # pour les tests hors ligne
 
@@ -44,6 +51,13 @@ def main():
                 gh, ga = fl(r.get("FTHG")), fl(r.get("FTAG"))
                 if not (d and h and a) or gh is None or ga is None: continue
                 matchs.append((lg, d, h, a, gh, ga, r))
+    limite = today - dt.timedelta(days=1900)
+    for code, lg in EXTRA.items():
+        for r in lire("new_%s.csv" % code, "https://www.football-data.co.uk/new/%s.csv" % code):
+            d = jour(r.get("Date","") or ""); h, a = r.get("Home"), r.get("Away")
+            gh, ga = fl(r.get("HG")), fl(r.get("AG"))
+            if not (d and h and a) or gh is None or ga is None or d < limite or d > today: continue
+            matchs.append((lg, d, h, a, gh, ga, {}))
     if not matchs: sys.exit("Aucune donnée téléchargée.")
     def xg(st, s, buts):
         if st is None or s is None: return buts
@@ -67,7 +81,7 @@ def main():
         if (today-last[(lg, eq)]).days > 200: continue
         equipes.append(dict(lg=lg, nom=eq, w=g["w"], xgf=g["xgf"]/g["w"], xga=g["xga"]/g["w"],
             ex={k2: round(g[k1]/g[k1+"_w"], 2) for k1, k2 in (("tirs","shF"),("cad","sotF"),("cor","corF"),("fau","foul"),("jau","yel")) if g.get(k1+"_w")}))
-    for lg in LIGUES.values():
+    for lg in TOUS:
         ts = [t for t in equipes if t["lg"] == lg]
         if not ts: continue
         mf = sum(t["xgf"] for t in ts)/len(ts); ma = sum(t["xga"] for t in ts)/len(ts)
@@ -87,7 +101,7 @@ def main():
         if not (today <= d <= today + dt.timedelta(days=JOURS_AVANT)): continue
         h, a = ids.get((lg, r.get("HomeTeam"))), ids.get((lg, r.get("AwayTeam")))
         if not (h and a): continue
-        fixtures.append(dict(date=d.isoformat(), time=(r.get("Time") or "").strip(), comp="L-"+lg, compName=NOMS[lg],
+        fixtures.append(dict(date=d.isoformat(), time=(r.get("Time") or "").strip(), comp="L-"+lg, compName=NOMS.get(lg, lg),
                              fmt="lg", home=h, away=a, pressure=0.15, why=""))
     fixtures.sort(key=lambda f: (f["date"], f["time"]))
     out = dict(v=2, generated=today.strftime("%d/%m/%Y"), teams=teams, fixtures=fixtures)
