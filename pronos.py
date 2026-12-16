@@ -2,8 +2,8 @@
 Bibliothèque standard uniquement."""
 import math
 
-SEUIL = 0.80        # probabilité minimale du modèle pour proposer un pari
-PLAFOND = 0.93      # au-dessus, le pari est trop banal (cote ridicule) : on l'ignore
+SEUIL = 0.55        # probabilité minimale du modèle pour proposer un pari (le reste est départagé par les points forts)
+PLAFOND = 0.90      # au-dessus, le pari est trop banal (cote ridicule) : on l'ignore
 H = 0.20            # avantage du domicile (comme dans l'application)
 
 def pois(l, n=12):
@@ -70,19 +70,33 @@ def scores_probables(sc, wdl):
     s = sorted([x for x in sc if cond(x[0], x[1])], key=lambda x: -x[2])[:3]
     return k, [[i, j, round(p, 3)] for i, j, p in s]
 
-def choisir(M, seuil=SEUIL):
-    ok = [m for m in M if seuil <= m[2] <= PLAFOND]
-    pari = min(ok, key=lambda m: m[2]) if ok else None
-    best = max((m for m in M if m[2] <= PLAFOND), key=lambda m: m[2])
-    return pari, best
+# famille de marchés favorisée par chaque point fort
+FAMILLES = {"corners": ("C_O",), "cartons jaunes": ("Y_O",), "fautes": ("Y_O",), "tirs cadrés": ("G_O", "BTTS_Y", "T1_O", "T2_O"),
+            "attaque (buts)": ("G_O", "BTTS_Y", "T1_O", "T2_O"), "défense solide": ("G_U", "BTTS_N")}
 
-def predire(l1, l2, corners=None, jaunes=None, seuil=SEUIL):
+def _famille(mid):
+    return next((k for k in ("C_O", "Y_O", "G_O", "G_U", "BTTS_Y", "BTTS_N", "T1_O", "T2_O") if mid.startswith(k)), "")
+
+def choisir(M, seuil=SEUIL, forts=()):
+    """forts : liste de (nom du point fort, force relative). Score = probabilité + bonus si le marché colle aux points forts."""
+    bonus = {}
+    for nom, rel in forts:
+        for fam in FAMILLES.get(nom, ()): bonus[fam] = bonus.get(fam, 0) + min(0.10, rel * 0.5)
+    ok = [m for m in M if seuil <= m[2] <= PLAFOND]
+    best = max((m for m in M if m[2] <= PLAFOND), key=lambda m: m[2])
+    if not ok: return None, best, ""
+    pari = max(ok, key=lambda m: m[2] + bonus.get(_famille(m[0]), 0))
+    raison = ""
+    if bonus.get(_famille(pari[0])): raison = "colle aux points forts : " + ", ".join(n for n, r in forts if _famille(pari[0]) in FAMILLES.get(n, ()))
+    return pari, best, raison
+
+def predire(l1, l2, corners=None, jaunes=None, seuil=SEUIL, forts=()):
     M, sc, wdl = marches(l1, l2, corners, jaunes)
     k, top = scores_probables(sc, wdl)
-    pari, best = choisir(M, seuil)
+    pari, best, raison = choisir(M, seuil, forts)
     return dict(l1=round(l1, 3), l2=round(l2, 3), W=round(wdl[0], 3), D=round(wdl[1], 3), L=round(wdl[2], 3),
                 issue=k, scores=top,
-                pari=({"id": pari[0], "label": pari[1], "p": round(pari[2], 3)} if pari else None),
+                pari=({"id": pari[0], "label": pari[1], "p": round(pari[2], 3), "raison": raison} if pari else None),
                 meilleur={"id": best[0], "label": best[1], "p": round(best[2], 3)},
                 marches=[[m[0], m[1], round(m[2], 3)] for m in sorted(M, key=lambda m: -m[2]) if m[2] <= PLAFOND][:8])
 
@@ -103,18 +117,17 @@ def evaluer(mid, gh, ga, ch=None, ca=None, yh=None, ya=None):
         return ((yh + ya) > float(t[2])) == (t[1] == "O")
     return None
 
-def profil(team, ligue):
-    """domaine de prédilection : l'indicateur où l'équipe dépasse le plus la moyenne de sa ligue."""
-    cles = (("sotF", "tirs cadrés"), ("corF", "corners"), ("yel", "cartons jaunes"), ("foul", "fautes"))
-    best = None
-    for k, nom in cles:
+def profil_brut(team, ligue):
+    """liste (nom, écart relatif) des indicateurs où l'équipe dépasse sa ligue."""
+    out = []
+    for k, nom in (("sotF", "tirs cadrés"), ("corF", "corners"), ("yel", "cartons jaunes"), ("foul", "fautes")):
         v = (team.get("ex") or {}).get(k)
         ms = [(t.get("ex") or {}).get(k) for t in ligue if (t.get("ex") or {}).get(k)]
-        if v and len(ms) >= 6:
-            rel = v / (sum(ms) / len(ms)) - 1
-            if best is None or rel > best[0]: best = (rel, nom)
-    ms = [t["xgf"] for t in ligue]; moy = sum(ms) / len(ms)
-    if team["xgf"] / moy - 1 > (best[0] if best else 0): best = (team["xgf"] / moy - 1, "attaque (buts)")
-    ma = [t["xga"] for t in ligue]; moa = sum(ma) / len(ma)
-    if 1 - team["xga"] / moa > (best[0] if best else 0): best = (1 - team["xga"] / moa, "défense solide")
-    return "%s (%+d %%)" % (best[1], round(best[0] * 100)) if best and best[0] > 0.05 else ""
+        if v and len(ms) >= 6: out.append((nom, v / (sum(ms) / len(ms)) - 1))
+    moy = sum(t["xgf"] for t in ligue) / len(ligue); out.append(("attaque (buts)", team["xgf"] / moy - 1))
+    moa = sum(t["xga"] for t in ligue) / len(ligue); out.append(("défense solide", 1 - team["xga"] / moa))
+    return sorted([x for x in out if x[1] > 0.05], key=lambda x: -x[1])
+
+def profil(team, ligue):
+    b = profil_brut(team, ligue)
+    return "%s (%+d %%)" % (b[0][0], round(b[0][1] * 100)) if b else ""

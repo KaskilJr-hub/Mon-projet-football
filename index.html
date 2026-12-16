@@ -755,8 +755,8 @@ function pickHtml(f,c){
   const p=f.pick;let h='';
   const sc=(p&&p.scores&&p.scores.length)?p.scores:scoresCond(c.an);
   if(p){
-    h+=p.pari?'<div class="pari">🎯 Pari conseillé : <b>'+esc(p.pari.label)+'</b> — probabilité modèle '+pc(p.pari.p)+'</div>'
-      :'<div class="pari no">Aucun pari sûr à 80 % sur ce match : mieux vaut passer. Option la moins risquée : <b>'+esc(p.meilleur.label)+'</b> ('+pc(p.meilleur.p)+')</div>';
+    h+=p.pari?'<div class="pari">🎯 Pari conseillé : <b>'+esc(p.pari.label)+'</b> — probabilité modèle '+pc(p.pari.p)+(p.pari.raison?' · '+esc(p.pari.raison):'')+'</div>'
+      :'<div class="pari no">Aucun pari assez probable (55 % minimum) sur ce match : mieux vaut passer. Option la moins risquée : <b>'+esc(p.meilleur.label)+'</b> ('+pc(p.meilleur.p)+')</div>';
     if(p.prof&&(p.prof[0]||p.prof[1]))h+='<small>Points forts — '+esc(c.a.name)+' : '+esc(p.prof[0]||'dans la moyenne')+' · '+esc(c.b.name)+' : '+esc(p.prof[1]||'dans la moyenne')+'</small><br>';
   }
   h+='<small>Scores les plus probables (si '+(c.an.W>=c.an.D&&c.an.W>=c.an.L?'victoire domicile':c.an.L>=c.an.D?'victoire extérieur':'match nul')+') :</small> '+sc.map(x=>'<span class="sp">'+x[0]+'-'+x[1]+' · '+pc(x[2])+'</span>').join('')+'<br>';
@@ -872,7 +872,7 @@ function renderRes(){
   if(!SUIVI)return;
   const a=SUIVI.agregat,t=x=>x.n?'<b>'+x.pct+' %</b> ('+x.ok+'/'+x.n+')':'—';
   $('#rsGen').textContent=SUIVI.generated;
-  $('#rsAgr').innerHTML='<table><tr><td>Paris conseillés réussis ('+a.jours+' derniers jours)</td><td>'+t(a.pari_conseille)+'</td></tr><tr><td>Bon résultat 1/N/2</td><td>'+t(a.issue_1x2)+'</td></tr><tr><td>Score exact (1er choix)</td><td>'+t(a.score_exact)+'</td></tr><tr><td>Score exact dans les 3 propositions</td><td>'+t(a.score_dans_top3)+'</td></tr></table><p class="note">Le « pari conseillé » est le marché le moins risqué que le modèle juge probable à au moins 80 %. Le 1/N/2 et le score exact restent par nature difficiles : ne comptez pas dessus à 80 %.</p>';
+  $('#rsAgr').innerHTML='<table><tr><td>Paris conseillés réussis ('+a.jours+' derniers jours)</td><td>'+t(a.pari_conseille)+'</td></tr><tr><td>Bon résultat 1/N/2</td><td>'+t(a.issue_1x2)+'</td></tr><tr><td>Score exact (1er choix)</td><td>'+t(a.score_exact)+'</td></tr><tr><td>Score exact dans les 3 propositions</td><td>'+t(a.score_dans_top3)+'</td></tr></table><p class="note">Le « pari conseillé » est choisi parmi les marchés probables (55 % minimum) en favorisant ceux qui collent aux points forts des deux équipes. Le 1/N/2 et le score exact restent par nature difficiles : ne comptez pas dessus à 80 %.</p>';
   const q=$('#rsQ').value.trim().toLowerCase(),f=$('#rsF').value;let h='',day='';
   SUIVI.matchs.forEach(m=>{
     if(q&&!(m.home+' '+m.away).toLowerCase().includes(q))return;

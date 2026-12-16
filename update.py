@@ -117,7 +117,8 @@ def pronostiquer(t1, t2, ligue, moy):
     l1 = t1["xgf"]*t2["xga"]/ma*1.10; l2 = t2["xgf"]*t1["xga"]/ma*0.90
     c = (t1["ex"].get("corF"), t2["ex"].get("corF")); y = (t1["ex"].get("yel"), t2["ex"].get("yel"))
     cor = sum(c) if all(c) else None; jau = sum(y) if all(y) else None
-    p = pronos.predire(l1, l2, cor, jau)
+    forts = pronos.profil_brut(t1, ligue)[:2] + pronos.profil_brut(t2, ligue)[:2]
+    p = pronos.predire(l1, l2, cor, jau, forts=forts)
     p["prof"] = [pronos.profil(t1, ligue), pronos.profil(t2, ligue)]
     return p
 
