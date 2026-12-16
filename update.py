@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Met à jour data.json : forces d'équipes (5 saisons, football-data.co.uk) + matchs à venir.
 Bibliothèque standard uniquement. Lancé chaque jour par GitHub Actions."""
-import csv, io, json, os, re, sys, difflib, unicodedata, datetime as dt, urllib.request, collections
+import pronos, csv, io, json, os, re, sys, difflib, unicodedata, datetime as dt, urllib.request, collections
 
 LIGUES = {"E0":"ENG","SP1":"ESP","I1":"ITA","D1":"GER","F1":"FRA","P1":"POR","N1":"NED","B1":"BEL","T1":"TUR","SC0":"SCO",
           # deuxièmes divisions et Grèce (même format que les championnats principaux)
@@ -75,26 +75,9 @@ def jour(s):
         try: return dt.datetime.strptime(s.strip(), f).date()
         except: pass
 
-def main():
-    today = dt.date.today()
-    matchs = []
-    for code, lg in LIGUES.items():
-        for s in saisons(today):
-            rows = lire("%s_%s.csv" % (s, code), "https://www.football-data.co.uk/mmz4281/%s/%s.csv" % (s, code))
-            for r in rows:
-                d = jour(r.get("Date","") or "")
-                h, a = r.get("HomeTeam"), r.get("AwayTeam")
-                gh, ga = fl(r.get("FTHG")), fl(r.get("FTAG"))
-                if not (d and h and a) or gh is None or ga is None: continue
-                matchs.append((lg, d, h, a, gh, ga, r))
-    limite = today - dt.timedelta(days=1900)
-    for code, lg in EXTRA.items():
-        for r in lire("new_%s.csv" % code, "https://www.football-data.co.uk/new/%s.csv" % code):
-            d = jour(r.get("Date","") or ""); h, a = r.get("Home"), r.get("Away")
-            gh, ga = fl(r.get("HG")), fl(r.get("AG"))
-            if not (d and h and a) or gh is None or ga is None or d < limite or d > today: continue
-            matchs.append((lg, d, h, a, gh, ga, {}))
-    if not matchs: sys.exit("Aucune donnée téléchargée.")
+def forces(matchs, ref):
+    today = ref
+    matchs = [m for m in matchs if m[1] < ref]
     def xg(st, s, buts):
         if st is None or s is None: return buts
         return XG_CADRE*st + XG_AUTRE*max(s-st, 0)
@@ -124,6 +107,76 @@ def main():
         for t in ts:
             t["xgf"] = (t["xgf"]*t["w"] + mf*RETRAIT)/(t["w"]+RETRAIT)
             t["xga"] = (t["xga"]*t["w"] + ma*RETRAIT)/(t["w"]+RETRAIT)
+    return equipes
+
+FENETRE = 21   # jours de matchs passés évalués dans l'onglet Résultats
+
+def pronostiquer(t1, t2, ligue, moy):
+    """t1, t2 : équipes (dict xgf/xga/ex) ; moy = moyenne de buts par équipe de la ligue."""
+    ma = sum(t["xga"] for t in ligue)/len(ligue)
+    l1 = t1["xgf"]*t2["xga"]/ma*1.10; l2 = t2["xgf"]*t1["xga"]/ma*0.90
+    c = (t1["ex"].get("corF"), t2["ex"].get("corF")); y = (t1["ex"].get("yel"), t2["ex"].get("yel"))
+    cor = sum(c) if all(c) else None; jau = sum(y) if all(y) else None
+    p = pronos.predire(l1, l2, cor, jau)
+    p["prof"] = [pronos.profil(t1, ligue), pronos.profil(t2, ligue)]
+    return p
+
+def suivi_calcul(matchs, today, predictions):
+    """Évalue les matchs finis des FENETRE derniers jours : pronostic figé si dispo, sinon recalculé sans fuite (forces avant la fenêtre)."""
+    ref = today - dt.timedelta(days=FENETRE)
+    eq0 = forces(matchs, ref)
+    par = {(t["lg"], t["nom"]): t for t in eq0}
+    lignes = []
+    for lg, d, h, a, gh, ga, r in matchs:
+        if not (ref <= d < today): continue
+        cle = "%s|%s|%s" % (d.isoformat(), h, a)
+        p = predictions.get(cle)
+        if p is None:
+            t1, t2 = par.get((lg, h)), par.get((lg, a))
+            if not (t1 and t2): continue
+            ligue = [t for t in eq0 if t["lg"] == lg]
+            p = pronostiquer(t1, t2, ligue, 0); p["retro"] = True
+        ch, ca = fl(r.get("HC")), fl(r.get("AC")); yh, ya = fl(r.get("HY")), fl(r.get("AY"))
+        sh, sa = fl(r.get("HST")), fl(r.get("AST"))
+        pari = p.get("pari") or p.get("meilleur")
+        ok = pronos.evaluer(pari["id"], gh, ga, ch, ca, yh, ya)
+        issue = "W" if gh > ga else ("L" if gh < ga else "D")
+        sc = [[x[0], x[1]] for x in p.get("scores", [])]
+        lignes.append(dict(date=d.isoformat(), comp=NOMS.get(lg, lg), home=h, away=a, gh=int(gh), ga=int(ga),
+            stats=dict(tirs=[fl(r.get("HS")), fl(r.get("AS"))], cadres=[sh, sa], corners=[ch, ca], jaunes=[yh, ya], fautes=[fl(r.get("HF")), fl(r.get("AF"))]),
+            pari=pari["label"], p=pari["p"], conseille=bool(p.get("pari")), ok=ok, retro=bool(p.get("retro")),
+            issue_ok=(p["issue"] == issue), score_ok=([int(gh), int(ga)] in sc[:1]), score_top3=([int(gh), int(ga)] in sc),
+            prevu=sc[0] if sc else None, xg=[p["l1"], p["l2"]]))
+    lignes.sort(key=lambda x: (x["date"], x["home"]), reverse=True)
+    def taux(L, k):
+        L = [x for x in L if x[k] is not None]
+        return dict(n=len(L), ok=sum(1 for x in L if x[k]), pct=round(100*sum(1 for x in L if x[k])/len(L), 1) if L else None)
+    cons = [x for x in lignes if x["conseille"]]
+    agr = dict(jours=FENETRE, matchs=len(lignes), pari_conseille=taux(cons, "ok"), meilleur_choix=taux(lignes, "ok"),
+               issue_1x2=taux(lignes, "issue_ok"), score_exact=taux(lignes, "score_ok"), score_dans_top3=taux(lignes, "score_top3"))
+    return dict(generated=today.strftime("%d/%m/%Y"), agregat=agr, matchs=lignes)
+
+def main():
+    today = dt.date.today()
+    matchs = []
+    for code, lg in LIGUES.items():
+        for s in saisons(today):
+            rows = lire("%s_%s.csv" % (s, code), "https://www.football-data.co.uk/mmz4281/%s/%s.csv" % (s, code))
+            for r in rows:
+                d = jour(r.get("Date","") or "")
+                h, a = r.get("HomeTeam"), r.get("AwayTeam")
+                gh, ga = fl(r.get("FTHG")), fl(r.get("FTAG"))
+                if not (d and h and a) or gh is None or ga is None: continue
+                matchs.append((lg, d, h, a, gh, ga, r))
+    limite = today - dt.timedelta(days=1900)
+    for code, lg in EXTRA.items():
+        for r in lire("new_%s.csv" % code, "https://www.football-data.co.uk/new/%s.csv" % code):
+            d = jour(r.get("Date","") or ""); h, a = r.get("Home"), r.get("Away")
+            gh, ga = fl(r.get("HG")), fl(r.get("AG"))
+            if not (d and h and a) or gh is None or ga is None or d < limite or d > today: continue
+            matchs.append((lg, d, h, a, gh, ga, {}))
+    if not matchs: sys.exit("Aucune donnée téléchargée.")
+    equipes = forces(matchs, today)
     equipes.sort(key=lambda t: (t["lg"], t["nom"]))
     ids = {}; teams = []
     for i, t in enumerate(equipes):
@@ -173,6 +226,28 @@ def main():
                 fixtures.append(dict(date=d.isoformat(), time=(r.get("heure") or "").strip(), comp="", compName=(r.get("competition") or "").strip(),
                                      fmt="lg", home=eq[0], away=eq[1], pressure=pr, why=""))
     fixtures.sort(key=lambda f: (f["date"], f["time"]))
+    # --- pronostics (pari conseillé, scores probables) + suivi des matchs finis ---
+    par_id = {tm["id"]: tm for tm in teams}
+    nom_de = {tm["id"]: tm["name"] for tm in teams}
+    lig_de = {}
+    for tm in teams: lig_de.setdefault(tm["league"], []).append(tm)
+    try: predictions = json.load(open("predictions.json", encoding="utf-8"))
+    except Exception: predictions = {}
+    for f in fixtures:
+        t1, t2 = par_id.get(f["home"]), par_id.get(f["away"])
+        if not (t1 and t2): continue
+        lg = t1["league"]
+        if lg == "OTH" or t2["league"] != lg:   # CL, coupes : les 2 équipes viennent de ligues différentes -> on prend la ligue de l'équipe à domicile
+            ligue = lig_de.get(t1["league"]) or lig_de.get(t2["league"])
+            if not ligue or t1["league"] == "OTH" or t2["league"] == "OTH": continue
+        else: ligue = lig_de[lg]
+        f["pick"] = pronostiquer(t1, t2, ligue, 0)
+        cle = "%s|%s|%s" % (f["date"], nom_de[f["home"]], nom_de[f["away"]])
+        if cle not in predictions: predictions[cle] = dict(f["pick"], fige=today.isoformat())
+    predictions = {k: v for k, v in predictions.items() if k[:10] >= (today - dt.timedelta(days=60)).isoformat()}
+    suivi = suivi_calcul(matchs, today, predictions)
+    with open("predictions.json", "w", encoding="utf-8") as fp: json.dump(predictions, fp, ensure_ascii=False, separators=(",", ":"))
+    with open("suivi.json", "w", encoding="utf-8") as fp: json.dump(suivi, fp, ensure_ascii=False, separators=(",", ":"))
     out = dict(v=2, generated=today.strftime("%d/%m/%Y"), teams=teams, fixtures=fixtures)
     with open("data.json", "w", encoding="utf-8") as f: json.dump(out, f, ensure_ascii=False, separators=(",",":"))
     print(len(matchs), "matchs,", len(teams), "équipes,", len(fixtures), "matchs à venir")
