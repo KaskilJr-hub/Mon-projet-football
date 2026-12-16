@@ -1,0 +1,6 @@
+# Matchs à ajouter à la main (coupes et autres compétitions). Une ligne par match.
+# competition : le nom exact du menu de l'application (ex. Copa del Rey, FA Cup, Coupe intercontinentale)
+# équipe hors base : écrire  Nom|xG_pour|xG_contre   (ex. Mamelodi Sundowns|1.3|1.1)
+# pression : 0.15 normal, 0.3 important, 0.5 finale ou gros enjeu
+# Les lignes qui commencent par # sont ignorées, les matchs passés aussi.
+date,heure,competition,domicile,exterieur,pression

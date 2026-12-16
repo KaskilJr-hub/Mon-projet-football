@@ -724,7 +724,7 @@ let FIX=load('xgcalc.fixtures.v1',{gen:'',list:[]});
 if(!FIX||!Array.isArray(FIX.list))FIX={gen:'',list:[]};
 function fxCalc(f){
   const a=teamById(f.home),b=teamById(f.away);if(!a||!b)return null;
-  const comp=COMPS.find(c=>c.id===f.comp)||COMPS[0];
+  const comp=COMPS.find(c=>c.id===f.comp)||COMPS.find(c=>c.name.toLowerCase()===String(f.compName||'').toLowerCase())||COMPS[0];
   const lam=lambdas(a,b,'1',comp);
   const dp=((f.pressure==null?0.15:f.pressure)-0.15)/0.85;
   const aa=(a.abs&&a.abs.att)||0,ad=(a.abs&&a.abs.def)||0,ba=(b.abs&&b.abs.att)||0,bd=(b.abs&&b.abs.def)||0;
@@ -769,7 +769,8 @@ $('#fxQ').addEventListener('input',renderFixtures);
 $('#fxList').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||b.dataset.fx===undefined)return;
   const f=FIX.list[+b.dataset.fx];if(!f)return;
-  if(COMPS.some(c=>c.id===f.comp))$('#comp').value=f.comp;
+  const cc=COMPS.find(c=>c.id===f.comp)||COMPS.find(c=>c.name.toLowerCase()===String(f.compName||'').toLowerCase());
+  if(cc)$('#comp').value=cc.id;
   $('#fmt').value=['lg','ko1','ko2'].includes(f.fmt)?f.fmt:'lg';
   $('#venue').value='1';
   setMode('base');
