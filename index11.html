@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculateur xG – buts et stats de match</title>
+<meta name="claude:search" content="Calculateur de football qui transforme les xG (expected goals) de deux équipes en probabilités de score, de buts, de tirs cadrés, de corners, de cartons et d'autres stats de match. Contient les grands championnats européens, leurs coupes, la Ligue des champions et une base d'équipes éditable. Prend en compte les blessés et la pression du match, et affiche les matchs à venir importés depuis une base automatique. Interface sombre, utilisable sur téléphone.">
+<style>
+:root{--bg:#0b1410;--card:#12201a;--card2:#183024;--tx:#e8f1ec;--mu:#8aa397;--ac:#3ddc84;--ac2:#ffd166;--bad:#ff6b6b;--bd:#244434}
+@media (prefers-color-scheme:light){:root{--bg:#f2f6f3;--card:#fff;--card2:#e7f1ea;--tx:#14231b;--mu:#587063;--ac:#0e9f4f;--ac2:#b9770e;--bad:#c0392b;--bd:#cfdcd3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pari{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.12);border:1px solid var(--ac);font-size:13px}.pari.no{background:rgba(148,163,184,.1);border-color:var(--bd)}.pari b{color:var(--ac)}.sp{display:inline-block;padding:2px 8px;margin:2px 4px 2px 0;border-radius:99px;background:var(--bd);font-size:12px}.ok{color:var(--ac);font-weight:700}.ko{color:var(--bad);font-weight:700}.rs{border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}.rs .sc{font-size:20px;font-weight:700}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:14px 12px 60px}
+h1{font-size:22px;margin:6px 0 2px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mu);margin:0 0 12px;font-size:13px}
+.tabs{display:flex;gap:6px;margin:10px 0 14px;overflow-x:auto}
+.tabs button{flex:1;min-width:max-content;padding:10px 14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--ac);color:#04210f;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.grid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
+input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;min-width:0}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+button.b{padding:10px 14px;border-radius:9px;border:1px solid var(--ac);background:var(--ac);color:#04210f;font:inherit;font-weight:700;cursor:pointer}
+button.b.sec{background:transparent;color:var(--tx);border-color:var(--bd)}
+button.b.del{background:transparent;color:var(--bad);border-color:var(--bad)}
+.seg{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;padding:10px;border:0;background:var(--bg);color:var(--mu);font:inherit;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--card2);color:var(--ac)}
+.note{font-size:12px;color:var(--mu);margin:8px 0 0}
+.warn{color:var(--ac2)}
+.hero{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));text-align:center}
+.hero .k{font-size:12px;color:var(--mu)}
+.hero .v{font-size:26px;font-weight:800;color:var(--ac)}
+.hero .s{font-size:12px;color:var(--mu)}
+.r{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 8px;border-radius:7px;position:relative;margin-bottom:3px;background:linear-gradient(90deg,rgba(61,220,132,.22) var(--w,0%),transparent var(--w,0%))}
+.r b{font-variant-numeric:tabular-nums}
+.r i{font-style:normal;color:var(--mu);font-size:12px;min-width:44px;text-align:right}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--bd)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mu);font-weight:600}
+.heat td,.heat th{text-align:center;padding:6px 2px;font-size:12px}
+.heat td{border:1px solid var(--bg)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{padding:7px 11px;border-radius:99px;border:1px solid var(--bd);background:var(--bg);color:var(--mu);font:inherit;font-size:13px;cursor:pointer}
+.chips button.on{background:var(--ac);color:#04210f;border-color:var(--ac);font-weight:700}
+.tbl{overflow-x:auto}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--card2);font-size:12px;color:var(--mu)}
+details summary{cursor:pointer;color:var(--ac);font-weight:600;margin:8px 0}
+.empty{padding:18px;text-align:center;color:var(--mu)}
+.fx{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--bd)}
+.fx small{color:var(--mu);display:block}
+.fx{grid-template-columns:1fr}.fxh{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips span{background:var(--bd);border-radius:8px;padding:3px 8px;font-size:12.5px}
+.chips b{font-weight:600}
+input[type=range]{padding:0;height:34px}
+</style>
+
+<div class="wrap">
+  <h1>⚽ Calculateur xG</h1>
+  <p class="sub">Buts, tirs, corners, cartons… à partir de vos xG, des blessés et de la pression du match. Modèle statistique : les résultats sont des probabilités, jamais des certitudes.</p>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="fix" class="on">Matchs à venir</button>
+    <button data-tab="res">Résultats</button>
+    <button data-tab="calc">Calculateur</button>
+    <button data-tab="base">Ma base d'équipes</button>
+    <button data-tab="set">Réglages</button>
+  </div>
+
+  <!-- ============ CALCULATEUR ============ -->
+  <section id="tab-res" hidden>
+    <div class="card">
+      <h2>Résultats des matchs terminés <span class="pill" id="rsGen"></span></h2>
+      <div id="rsAgr"><div class="empty">Cet onglet se remplit sur la version hébergée (GitHub), après la mise à jour quotidienne.</div></div>
+      <div class="grid" style="margin-top:10px"><div><label for="rsQ">Rechercher une équipe</label><input id="rsQ" type="text"></div>
+      <div><label for="rsF">Afficher</label><select id="rsF"><option value="">Tous les matchs</option><option value="c">Paris conseillés seulement</option><option value="x">Paris perdus seulement</option></select></div></div>
+      <div id="rsList"></div>
+    </div>
+  </section>
+
+  <section id="tab-calc" hidden>
+    <div class="card">
+      <h2>Le match</h2>
+      <div class="grid">
+        <div><label for="comp">Compétition</label><select id="comp"></select></div>
+        <div><label for="fmt">Format</label>
+          <select id="fmt">
+            <option value="lg">Match simple (championnat, phase de ligue)</option>
+            <option value="ko1">Élimination directe – match sec</option>
+            <option value="ko2">Élimination directe – aller-retour</option>
+          </select></div>
+        <div id="venueBox"><label for="venue">Lieu</label>
+          <select id="venue"><option value="1">Équipe 1 à domicile</option><option value="N">Terrain neutre (finale…)</option></select></div>
+      </div>
+      <div class="seg" style="margin-top:12px">
+        <button id="mDirect" class="on">Saisir les xG</button>
+        <button id="mBase">Depuis ma base</button>
+      </div>
+
+      <div id="boxDirect">
+        <div class="grid">
+          <div><label for="n1">Équipe 1 (nom, facultatif)</label><input id="n1" placeholder="Équipe 1"></div>
+          <div><label for="x1">xG attendus Équipe 1</label><input id="x1" type="number" inputmode="decimal" step="0.01" min="0" value="1.60"></div>
+          <div><label for="n2">Équipe 2 (nom, facultatif)</label><input id="n2" placeholder="Équipe 2"></div>
+          <div><label for="x2">xG attendus Équipe 2</label><input id="x2" type="number" inputmode="decimal" step="0.01" min="0" value="1.10"></div>
+        </div>
+        <div id="leg2Direct" class="grid" style="margin-top:10px" hidden>
+          <div><label for="x1b">xG Équipe 1 au match retour</label><input id="x1b" type="number" inputmode="decimal" step="0.01" min="0" value="1.30"></div>
+          <div><label for="x2b">xG Équipe 2 au match retour</label><input id="x2b" type="number" inputmode="decimal" step="0.01" min="0" value="1.50"></div>
+        </div>
+        <p class="note">Entrez les xG attendus <b>pour ce match</b> (déjà ajustés par vos soins). Aucun ajustement domicile n'est ajouté en saisie directe.</p>
+      </div>
+
+      <div id="boxBase" hidden>
+        <div class="grid">
+          <div><label for="t1">Équipe 1 (domicile / reçoit à l'aller)</label><select id="t1"></select></div>
+          <div><label for="t2">Équipe 2 (extérieur)</label><select id="t2"></select></div>
+        </div>
+        <p class="note" id="baseInfo"></p>
+      </div>
+
+      <h2 style="font-size:14px;margin-top:14px">Contexte du match</h2>
+      <div class="grid">
+        <div><label for="press">Pression / enjeu : <b id="pressV">15</b> %</label><input id="press" type="range" min="0" max="100" step="1" value="15"></div>
+        <div><label for="ab1a">Équipe 1 – attaque perdue par les absents (%)</label><input id="ab1a" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="0"></div>
+        <div><label for="ab1d">Équipe 1 – défense perdue par les absents (%)</label><input id="ab1d" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="0"></div>
+        <div><label for="ab2a">Équipe 2 – attaque perdue par les absents (%)</label><input id="ab2a" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="0"></div>
+        <div><label for="ab2d">Équipe 2 – défense perdue par les absents (%)</label><input id="ab2d" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="0"></div>
+      </div>
+      <p class="note" id="ctxNote"></p>
+      <p class="note">Pression : 15 % = match ordinaire (aucun effet) ; plus haut = enjeu fort (finale, titre, maintien…). Absences : part estimée de l'attaque / de la défense perdue (0 = effectif complet). Ces effets sont des hypothèses réglables dans « Réglages ».</p>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <!-- ============ MATCHS À VENIR ============ -->
+  <section id="tab-fix">
+    <div class="card">
+      <h2>Matchs à venir <span class="pill" id="fxGen"></span></h2>
+      <p class="note" style="margin-top:0" id="fxSrc"></p>
+      <div class="grid">
+        <div><label for="fxComp">Compétition</label><select id="fxComp"></select></div>
+        <div><label for="fxDay">Jour</label><select id="fxDay"></select></div>
+        <div><label for="fxQ">Rechercher une équipe</label><input id="fxQ" type="text" placeholder="ex. Barcelona"></div>
+      </div>
+      <div id="fxList"></div>
+    </div>
+    <div class="card">
+      <h2>Importer la base automatique</h2>
+      <p class="note" style="margin-top:0">Le programme Python (dossier <b>xg_data</b>) met à jour votre base chaque jour et écrit le fichier <b>export/app_base.json</b>. Ouvrez ce fichier, copiez tout son texte, collez-le ci-dessous puis touchez « Importer ». Les équipes de la base automatique sont remplacées ; celles que vous avez saisies à la main sont conservées.</p>
+      <textarea id="fxText" placeholder="Collez ici le contenu de app_base.json"></textarea>
+      <div style="margin-top:8px"><button class="b" id="fxGo">Importer</button> <button class="b" id="snapReset" style="background:var(--bd);color:var(--tx)">Revenir aux données intégrées</button></div>
+      <p class="note" id="fxMsg"></p>
+    </div>
+  </section>
+
+  <!-- ============ BASE ============ -->
+  <section id="tab-base" hidden>
+    <div class="card">
+      <h2 id="formTitle">Ajouter une équipe</h2>
+      <div class="grid">
+        <div><label for="tName">Nom de l'équipe</label><input id="tName"></div>
+        <div><label for="tLeague">Championnat</label><select id="tLeague"></select></div>
+        <div><label for="tXgf">xG pour / match</label><input id="tXgf" type="number" inputmode="decimal" step="0.01" min="0"></div>
+        <div><label for="tXga">xG contre / match</label><input id="tXga" type="number" inputmode="decimal" step="0.01" min="0"></div>
+      </div>
+      <details>
+        <summary>Stats facultatives (rend les estimations plus précises)</summary>
+        <div class="grid">
+          <div><label>Tirs / match</label><input id="eShF" type="number" step="0.1" min="0"></div>
+          <div><label>Tirs cadrés / match</label><input id="eSotF" type="number" step="0.1" min="0"></div>
+          <div><label>Corners obtenus / match</label><input id="eCorF" type="number" step="0.1" min="0"></div>
+          <div><label>Corners concédés / match</label><input id="eCorA" type="number" step="0.1" min="0"></div>
+          <div><label>Fautes / match</label><input id="eFoul" type="number" step="0.1" min="0"></div>
+          <div><label>Cartons jaunes / match</label><input id="eYel" type="number" step="0.1" min="0"></div>
+          <div><label>Hors-jeu / match</label><input id="eOff" type="number" step="0.1" min="0"></div>
+          <div><label>Possession moyenne (%)</label><input id="ePos" type="number" step="0.1" min="0" max="100"></div>
+          <div><label>Absences : attaque perdue (%)</label><input id="tAbsA" type="number" step="0.5" min="0" max="40"></div>
+          <div><label>Absences : défense perdue (%)</label><input id="tAbsD" type="number" step="0.5" min="0" max="40"></div>
+        </div>
+      </details>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="b" id="tSave">Ajouter</button>
+        <button class="b sec" id="tReset">Vider le formulaire</button>
+      </div>
+      <p class="note warn" id="tMsg"></p>
+    </div>
+
+    <div class="card">
+      <h2>Mes équipes <span class="pill" id="tCount"></span></h2>
+      <label for="fLeague">Filtrer par championnat</label>
+      <select id="fLeague" style="margin-bottom:10px"></select>
+      <div class="tbl"><table id="tTable"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>Importer plusieurs équipes d'un coup</h2>
+      <label for="iLeague">Championnat des équipes importées</label>
+      <select id="iLeague" style="margin-bottom:8px"></select>
+      <label for="iText">Une équipe par ligne : Nom ; xG pour ; xG contre (puis, si vous voulez : tirs ; cadrés ; corners pour ; corners contre ; fautes ; jaunes ; hors-jeu ; possession)</label>
+      <textarea id="iText" placeholder="Équipe A;1,85;0,95&#10;Équipe B;1,20;1,40"></textarea>
+      <div style="margin-top:8px"><button class="b" id="iGo">Importer</button></div>
+      <p class="note" id="iMsg"></p>
+    </div>
+
+    <div class="card">
+      <h2>Sauvegarde</h2>
+      <p class="note" style="margin-top:0">Vos données restent dans ce navigateur. Pour les garder ou les changer d'appareil, copiez la sauvegarde ci-dessous et collez-la ailleurs, puis « Restaurer ».</p>
+      <textarea id="bk" placeholder="La sauvegarde apparaîtra ici"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="b sec" id="bkGen">Générer la sauvegarde</button>
+        <button class="b sec" id="bkCopy">Copier</button>
+        <button class="b" id="bkRestore">Restaurer depuis le texte</button>
+      </div>
+      <p class="note" id="bkMsg"></p>
+    </div>
+  </section>
+
+  <!-- ============ RÉGLAGES ============ -->
+  <section id="tab-set" hidden>
+    <div class="card" id="btCard" hidden>
+      <h2>Fiabilité du modèle <span class="pill" id="btGen"></span></h2>
+      <div id="btBody"></div>
+    </div>
+    <div class="card">
+      <h2>Paramètres du modèle</h2>
+      <div class="grid" id="setGrid"></div>
+      <p class="note">Ces ratios servent à transformer les xG en tirs, corners, etc. quand vous n'avez pas renseigné de stats détaillées pour une équipe. Ce sont des valeurs de départ courantes : recalibrez-les avec vos propres données.</p>
+    </div>
+    <div class="card">
+      <h2>Championnats</h2>
+      <div class="tbl"><table id="lgTable"></table></div>
+      <p class="note">« Moyenne xG » = xG moyens par équipe et par match dans le championnat. Si votre base contient au moins 8 équipes du championnat, leur moyenne est utilisée automatiquement. « Force » = niveau relatif du championnat (1 = référence), utilisé uniquement quand deux équipes de championnats différents se rencontrent (Ligue des champions…). Ce sont des valeurs de départ approximatives, à ajuster.</p>
+      <div class="grid" style="margin-top:8px"><div><label for="euroAvg">Moyenne xG par équipe – compétitions européennes</label><input id="euroAvg" type="number" step="0.01" min="0.5"></div></div>
+    </div>
+    <div class="card">
+      <h2>Comment ça marche</h2>
+      <details open><summary>Le modèle en bref</summary>
+        <p class="note">1) xG attendus de l'équipe = moyenne du championnat × force offensive × faiblesse défensive de l'adversaire (avantage du domicile en plus). 2) Les buts suivent une loi de Poisson : on en déduit chaque score, le 1X2, les totaux, « les deux marquent », etc. 3) Tirs = xG ÷ xG par tir ; cadrés, corners, cartons sont dérivés de vos ratios ou de vos stats d'équipe, avec une dispersion plus réaliste que Poisson pour les stats autres que les buts. 4) En élimination directe : égalité → prolongation (1/3 des xG) → tirs au but.</p>
+      </details>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ===================== DONNÉES ===================== */
+// Modifiable : liste des championnats (id, nom, pays, moyenne xG/équipe, force relative)
+const LEAGUES=[
+ {id:'ENG',name:'Premier League',country:'Angleterre',avg:1.40,str:1.00},
+ {id:'ESP',name:'La Liga',country:'Espagne',avg:1.30,str:0.97},
+ {id:'ITA',name:'Serie A',country:'Italie',avg:1.30,str:0.93},
+ {id:'GER',name:'Bundesliga',country:'Allemagne',avg:1.55,str:0.93},
+ {id:'FRA',name:'Ligue 1',country:'France',avg:1.35,str:0.88},
+ {id:'POR',name:'Liga Portugal',country:'Portugal',avg:1.30,str:0.80},
+ {id:'NED',name:'Eredivisie',country:'Pays-Bas',avg:1.55,str:0.78},
+ {id:'BEL',name:'Pro League',country:'Belgique',avg:1.45,str:0.72},
+ {id:'TUR',name:'Süper Lig',country:'Turquie',avg:1.45,str:0.70},
+ {id:'SCO',name:'Scottish Premiership',country:'Écosse',avg:1.35,str:0.65},
+ {id:'ENG2',name:'Championship',country:'Angleterre (D2)',avg:1.35,str:0.72},
+ {id:'ESP2',name:'Segunda División',country:'Espagne (D2)',avg:1.15,str:0.62},
+ {id:'ITA2',name:'Serie B',country:'Italie (D2)',avg:1.20,str:0.60},
+ {id:'GER2',name:'2. Bundesliga',country:'Allemagne (D2)',avg:1.45,str:0.62},
+ {id:'FRA2',name:'Ligue 2',country:'France (D2)',avg:1.25,str:0.58},
+ {id:'SCO2',name:'Scottish Championship',country:'Écosse (D2)',avg:1.40,str:0.50},
+ {id:'GRE',name:'Super League grecque',country:'Grèce',avg:1.15,str:0.62},
+ {id:'AUT',name:'Bundesliga autrichienne',country:'Autriche',avg:1.50,str:0.65},
+ {id:'SUI',name:'Super League suisse',country:'Suisse',avg:1.55,str:0.62},
+ {id:'DEN',name:'Superliga danoise',country:'Danemark',avg:1.45,str:0.63},
+ {id:'SWE',name:'Allsvenskan',country:'Suède',avg:1.45,str:0.55},
+ {id:'NOR',name:'Eliteserien',country:'Norvège',avg:1.60,str:0.55},
+ {id:'POL',name:'Ekstraklasa',country:'Pologne',avg:1.35,str:0.52},
+ {id:'BRA',name:'Brasileirão',country:'Brésil',avg:1.20,str:0.75},
+ {id:'ARG',name:'Liga argentine',country:'Argentine',avg:1.10,str:0.70},
+ {id:'USA',name:'MLS',country:'États-Unis',avg:1.50,str:0.58},
+ {id:'MEX',name:'Liga MX',country:'Mexique',avg:1.45,str:0.62},
+ {id:'JPN',name:'J1 League',country:'Japon',avg:1.40,str:0.58},
+ {id:'OTH',name:'Autre championnat',country:'—',avg:1.40,str:0.60}
+];
+const CUPS={
+ ENG:['FA Cup','Carabao Cup (EFL Cup)','Community Shield'],
+ ESP:['Copa del Rey','Supercopa de España'],
+ ITA:['Coppa Italia','Supercoppa italiana'],
+ GER:['DFB-Pokal','Supercup allemande'],
+ FRA:['Coupe de France','Trophée des champions'],
+ POR:['Taça de Portugal','Taça da Liga','Supertaça'],
+ NED:['KNVB Beker','Johan Cruyff Shield'],
+ BEL:['Coupe de Belgique','Supercoupe de Belgique'],
+ TUR:['Coupe de Turquie','Supercoupe de Turquie'],
+ SCO:['Scottish Cup','Scottish League Cup'],
+ GRE:['Coupe de Grèce'], AUT:['ÖFB-Cup'], SUI:['Coupe de Suisse'], DEN:['Coupe du Danemark'],
+ SWE:['Svenska Cupen'], NOR:['NM-cupen'], POL:['Puchar Polski'],
+ BRA:['Copa do Brasil'], ARG:['Copa Argentina'], USA:['US Open Cup'], MEX:['Copa MX'], JPN:["Coupe de l'Empereur"]
+};
+const EURO=['Ligue des champions','Ligue Europa','Ligue Conférence','Supercoupe de l\'UEFA','Coupe intercontinentale','Coupe du monde des clubs','Copa Libertadores','Copa Sudamericana'];
+const COMPS=[];
+LEAGUES.filter(l=>l.id!=='OTH').forEach(l=>COMPS.push({id:'L-'+l.id,name:l.name,group:'Championnats',lg:l.id}));
+LEAGUES.filter(l=>l.id!=='OTH').forEach(l=>(CUPS[l.id]||[]).forEach((c,i)=>COMPS.push({id:'C-'+l.id+i,name:c,group:'Coupes – '+l.country,lg:l.id})));
+EURO.forEach((e,i)=>COMPS.push({id:'E'+i,name:e,group:'Europe et monde',lg:null}));
+const COMPS_ORDER=['Europe et monde','Championnats'].concat(LEAGUES.filter(l=>l.id!=='OTH').map(l=>'Coupes – '+l.country));
+
+// Stats : variance relative (1 = Poisson). Plus c'est grand, plus la dispersion est forte.
+const METRICS=[
+ {k:'goals',label:'Buts',vf:1,ou:true},
+ {k:'shots',label:'Tirs',vf:1.6,ou:true},
+ {k:'sot',label:'Tirs cadrés',vf:1.25,ou:true},
+ {k:'soff',label:'Tirs non cadrés',vf:1.4},
+ {k:'saves',label:'Arrêts du gardien',vf:1.3,ou:true},
+ {k:'corners',label:'Corners',vf:1.3,ou:true},
+ {k:'fouls',label:'Fautes',vf:1.25,ou:true},
+ {k:'yellow',label:'Cartons jaunes',vf:1.05,ou:true},
+ {k:'red',label:'Cartons rouges',vf:1},
+ {k:'offside',label:'Hors-jeu',vf:1.2,ou:true}
+];
+
+const DEF={pg:0.05,pc:0.30,pf:0.10,h:0.20,xgps:0.105,sotr:0.34,cps:0.40,fouls:11.5,yel:1.9,red:0.07,off:2.0,pen:50,euroAvg:1.45,avg:{},str:{}};
+LEAGUES.forEach(l=>{DEF.avg[l.id]=l.avg;DEF.str[l.id]=l.str});
+const SET_FIELDS=[
+ ['h','Avantage du domicile (écart total, 0,20 = +10 % / −10 %)',0.01],
+ ['xgps','xG moyen par tir',0.001],
+ ['sotr','Part de tirs cadrés (0,34 = 34 %)',0.01],
+ ['cps','Corners par tir',0.01],
+ ['fouls','Fautes par équipe (défaut)',0.1],
+ ['yel','Jaunes par équipe (défaut)',0.1],
+ ['red','Rouges par équipe (défaut)',0.01],
+ ['off','Hors-jeu par équipe (défaut)',0.1],
+ ['pen','Chance de gagner aux tirs au but – Équipe 1 (%)',1],
+ ['pg','Pression : baisse des buts à 100 % de pression (0,05 = −5 %)',0.01],
+ ['pc','Pression : hausse des cartons à 100 % (0,30 = +30 %)',0.01],
+ ['pf','Pression : hausse des fautes à 100 % (0,10 = +10 %)',0.01]
+];
+
+const SNAP={"gen":"15/12/2026 (v2)","teams":[{"id":"snENG01","name":"Arsenal","league":"ENG","xgf":1.609,"xga":1.051,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.5,"sotF":5.05,"corF":5.68,"foul":10.23,"yel":1.54},"est":false},{"id":"snENG02","name":"Manchester City","league":"ENG","xgf":1.741,"xga":1.161,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.83,"sotF":5.57,"corF":6.6,"foul":9.56,"yel":1.57},"est":false},{"id":"snENG03","name":"Brighton & Hove Albion","league":"ENG","xgf":1.604,"xga":1.278,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.74,"sotF":4.99,"corF":4.89,"foul":12.08,"yel":2.2},"est":false},{"id":"snENG04","name":"Liverpool","league":"ENG","xgf":1.725,"xga":1.319,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.93,"sotF":5.31,"corF":6.58,"foul":11.57,"yel":1.81},"est":false},{"id":"snENG05","name":"Brentford","league":"ENG","xgf":1.358,"xga":1.575,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.86,"sotF":4.09,"corF":4.52,"foul":10.47,"yel":1.8},"est":false},{"id":"snENG06","name":"Hull City","league":"ENG","xgf":1.32,"xga":1.65,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.59,"sotF":3.77,"corF":4.32,"foul":11.1,"yel":2.79},"est":false},{"id":"snENG07","name":"Leeds United","league":"ENG","xgf":1.351,"xga":1.414,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.77,"sotF":3.88,"corF":4.43,"foul":11.55,"yel":1.7},"est":false},{"id":"snENG08","name":"Chelsea","league":"ENG","xgf":1.6,"xga":1.417,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.12,"sotF":5.06,"corF":5.9,"foul":10.64,"yel":2.39},"est":false},{"id":"snENG09","name":"Aston Villa","league":"ENG","xgf":1.487,"xga":1.45,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.29,"sotF":4.58,"corF":5.39,"foul":10.45,"yel":1.88},"est":false},{"id":"snENG10","name":"Newcastle United","league":"ENG","xgf":1.443,"xga":1.488,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.12,"sotF":4.36,"corF":5.67,"foul":10.97,"yel":2.15},"est":false},{"id":"snENG11","name":"AFC Bournemouth","league":"ENG","xgf":1.575,"xga":1.377,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.42,"sotF":4.88,"corF":5.48,"foul":12.77,"yel":2.33},"est":false},{"id":"snENG12","name":"Tottenham Hotspur","league":"ENG","xgf":1.467,"xga":1.357,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.29,"sotF":4.46,"corF":6.16,"foul":12.52,"yel":2.23},"est":false},{"id":"snENG13","name":"Everton","league":"ENG","xgf":1.362,"xga":1.493,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.93,"sotF":4.1,"corF":4.58,"foul":10.25,"yel":1.97},"est":false},{"id":"snENG14","name":"Nottingham Forest","league":"ENG","xgf":1.376,"xga":1.393,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.16,"sotF":3.99,"corF":4.45,"foul":11.74,"yel":1.87},"est":false},{"id":"snENG15","name":"Coventry City","league":"ENG","xgf":1.356,"xga":1.621,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.86,"sotF":3.85,"corF":3.73,"foul":10.61,"yel":1.15},"est":false},{"id":"snENG16","name":"Fulham","league":"ENG","xgf":1.407,"xga":1.379,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.11,"sotF":4.17,"corF":5.25,"foul":10.9,"yel":2.02},"est":false},{"id":"snENG17","name":"Sunderland","league":"ENG","xgf":1.182,"xga":1.485,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.68,"sotF":3.19,"corF":3.48,"foul":11.45,"yel":2.13},"est":false},{"id":"snENG18","name":"Ipswich Town","league":"ENG","xgf":1.238,"xga":1.688,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.69,"sotF":3.37,"corF":3.57,"foul":11.69,"yel":2.07},"est":false},{"id":"snENG19","name":"Manchester United","league":"ENG","xgf":1.74,"xga":1.435,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.37,"sotF":5.48,"corF":5.37,"foul":10.75,"yel":1.94},"est":false},{"id":"snENG20","name":"Crystal Palace","league":"ENG","xgf":1.331,"xga":1.581,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.55,"sotF":3.99,"corF":3.96,"foul":10.77,"yel":1.94},"est":false},{"id":"snESP01","name":"Barcelona","league":"ESP","xgf":2.078,"xga":1.128,"form":"","abs":{"att":0,"def":0},"ex":{"shF":18.38,"sotF":6.99,"corF":6.61,"foul":10.11,"yel":1.67},"est":false},{"id":"snESP02","name":"Real Madrid","league":"ESP","xgf":2.01,"xga":1.217,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.34,"sotF":6.79,"corF":6.56,"foul":9.25,"yel":1.85},"est":false},{"id":"snESP03","name":"Atlético Madrid","league":"ESP","xgf":1.626,"xga":1.288,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.84,"sotF":5.25,"corF":5.67,"foul":11.37,"yel":2.14},"est":false},{"id":"snESP04","name":"Real Betis","league":"ESP","xgf":1.632,"xga":1.494,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.53,"sotF":5.17,"corF":4.97,"foul":10.52,"yel":1.88},"est":false},{"id":"snESP05","name":"Sevilla","league":"ESP","xgf":1.385,"xga":1.361,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.29,"sotF":4.17,"corF":4.37,"foul":14.28,"yel":2.77},"est":false},{"id":"snESP06","name":"Real Sociedad","league":"ESP","xgf":1.459,"xga":1.521,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.85,"sotF":4.49,"corF":5.86,"foul":13.2,"yel":2.29},"est":false},{"id":"snESP07","name":"Athletic Bilbao","league":"ESP","xgf":1.484,"xga":1.257,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.95,"sotF":4.46,"corF":5.84,"foul":13.25,"yel":2.06},"est":false},{"id":"snESP08","name":"Villarreal","league":"ESP","xgf":1.546,"xga":1.374,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.49,"sotF":4.87,"corF":5.16,"foul":11.75,"yel":2.29},"est":false},{"id":"snESP09","name":"Racing de Santander","league":"ESP","xgf":1.567,"xga":1.769,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.33,"sotF":5.26,"corF":4.94,"foul":11.32,"yel":2.28},"est":false},{"id":"snESP10","name":"Alavés","league":"ESP","xgf":1.365,"xga":1.38,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.16,"sotF":4.08,"corF":4.74,"foul":14.8,"yel":2.48},"est":false},{"id":"snESP11","name":"Deportivo de A Coruña","league":"ESP","xgf":1.358,"xga":1.589,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.84,"sotF":4.05,"corF":5.21,"foul":11.39,"yel":2.0},"est":false},{"id":"snESP12","name":"Osasuna","league":"ESP","xgf":1.293,"xga":1.466,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.57,"sotF":3.79,"corF":3.94,"foul":13.9,"yel":2.41},"est":false},{"id":"snESP13","name":"Rayo Vallecano","league":"ESP","xgf":1.546,"xga":1.45,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.36,"sotF":4.73,"corF":5.39,"foul":13.25,"yel":2.56},"est":false},{"id":"snESP14","name":"Espanyol","league":"ESP","xgf":1.289,"xga":1.602,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.79,"sotF":3.72,"corF":4.32,"foul":14.09,"yel":2.53},"est":false},{"id":"snESP15","name":"Valencia","league":"ESP","xgf":1.16,"xga":1.44,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.71,"sotF":3.2,"corF":4.47,"foul":12.56,"yel":2.08},"est":false},{"id":"snESP16","name":"Celta Vigo","league":"ESP","xgf":1.317,"xga":1.404,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.77,"sotF":4.04,"corF":3.75,"foul":12.07,"yel":1.98},"est":false},{"id":"snESP17","name":"Levante","league":"ESP","xgf":1.37,"xga":1.643,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.08,"sotF":3.94,"corF":4.25,"foul":11.81,"yel":2.08},"est":false},{"id":"snESP18","name":"Getafe","league":"ESP","xgf":1.109,"xga":1.406,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.42,"sotF":2.97,"corF":3.96,"foul":15.29,"yel":3.01},"est":false},{"id":"snESP19","name":"Elche","league":"ESP","xgf":1.295,"xga":1.525,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.12,"sotF":3.82,"corF":4.49,"foul":13.33,"yel":2.31},"est":false},{"id":"snESP20","name":"Málaga","league":"ESP","xgf":1.251,"xga":1.788,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.88,"sotF":3.22,"corF":4.77,"foul":12.01,"yel":2.21},"est":false},{"id":"snGER01","name":"Borussia Dortmund","league":"GER","xgf":1.627,"xga":1.372,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.04,"sotF":5.05,"corF":5.51,"foul":10.64,"yel":1.82},"est":false},{"id":"snGER02","name":"Bayer Leverkusen","league":"GER","xgf":1.844,"xga":1.453,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.59,"sotF":5.87,"corF":6.38,"foul":9.38,"yel":1.96},"est":false},{"id":"snGER03","name":"SC Freiburg","league":"GER","xgf":1.5,"xga":1.465,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.8,"sotF":4.53,"corF":4.04,"foul":9.52,"yel":1.67},"est":false},{"id":"snGER04","name":"Bayern Munich","league":"GER","xgf":2.275,"xga":1.228,"form":"","abs":{"att":0,"def":0},"ex":{"shF":19.44,"sotF":7.83,"corF":6.67,"foul":8.8,"yel":1.34},"est":false},{"id":"snGER05","name":"RB Leipzig","league":"GER","xgf":1.877,"xga":1.559,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.1,"sotF":6.12,"corF":5.39,"foul":10.15,"yel":1.52},"est":false},{"id":"snGER06","name":"Eintracht Frankfurt","league":"GER","xgf":1.626,"xga":1.6,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.84,"sotF":5.07,"corF":5.44,"foul":10.38,"yel":1.92},"est":false},{"id":"snGER07","name":"Werder Bremen","league":"GER","xgf":1.56,"xga":1.632,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.57,"sotF":4.75,"corF":4.3,"foul":10.24,"yel":2.1},"est":false},{"id":"snGER08","name":"SV Elversberg","league":"GER","xgf":1.677,"xga":1.649,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.99,"sotF":5.47,"corF":5.34,"foul":11.31,"yel":1.68},"est":false},{"id":"snGER09","name":"FC Augsburg","league":"GER","xgf":1.631,"xga":1.688,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.14,"sotF":5.06,"corF":4.92,"foul":10.5,"yel":2.08},"est":false},{"id":"snGER10","name":"VfB Stuttgart","league":"GER","xgf":1.814,"xga":1.605,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.65,"sotF":5.84,"corF":5.66,"foul":9.82,"yel":1.82},"est":false},{"id":"snGER11","name":"1. FC Köln","league":"GER","xgf":1.575,"xga":1.623,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.6,"sotF":4.81,"corF":4.8,"foul":9.18,"yel":2.07},"est":false},{"id":"snGER12","name":"Mainz 05","league":"GER","xgf":1.541,"xga":1.643,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.19,"sotF":4.7,"corF":5.13,"foul":12.14,"yel":2.29},"est":false},{"id":"snGER13","name":"TSG Hoffenheim","league":"GER","xgf":1.635,"xga":1.577,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.61,"sotF":5.0,"corF":5.5,"foul":12.59,"yel":1.99},"est":false},{"id":"snGER14","name":"Hamburger SV","league":"GER","xgf":1.47,"xga":1.694,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.31,"sotF":4.37,"corF":4.09,"foul":12.05,"yel":2.12},"est":false},{"id":"snGER15","name":"SC Paderborn","league":"GER","xgf":1.531,"xga":1.774,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.5,"sotF":4.18,"corF":3.96,"foul":10.29,"yel":1.13},"est":false},{"id":"snGER16","name":"Schalke 04","league":"GER","xgf":1.387,"xga":1.815,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.74,"sotF":3.51,"corF":3.27,"foul":10.93,"yel":1.55},"est":false},{"id":"snGER17","name":"Union Berlin","league":"GER","xgf":1.339,"xga":1.656,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.9,"sotF":3.8,"corF":4.28,"foul":11.85,"yel":2.21},"est":false},{"id":"snGER18","name":"Borussia Mönchengladbach","league":"GER","xgf":1.493,"xga":1.908,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.86,"sotF":4.48,"corF":4.25,"foul":11.23,"yel":2.14},"est":false},{"id":"snFRA01","name":"Paris Saint-Germain","league":"FRA","xgf":2.077,"xga":1.187,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.98,"sotF":7.11,"corF":6.24,"foul":8.66,"yel":1.16},"est":false},{"id":"snFRA02","name":"Marseille","league":"FRA","xgf":1.655,"xga":1.45,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.26,"sotF":5.34,"corF":4.96,"foul":11.97,"yel":1.89},"est":false},{"id":"snFRA03","name":"Paris FC","league":"FRA","xgf":1.509,"xga":1.261,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.87,"sotF":4.75,"corF":4.39,"foul":11.89,"yel":2.21},"est":false},{"id":"snFRA04","name":"Lyon","league":"FRA","xgf":1.533,"xga":1.447,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.89,"sotF":4.86,"corF":5.33,"foul":12.42,"yel":1.6},"est":false},{"id":"snFRA05","name":"Monaco","league":"FRA","xgf":1.523,"xga":1.45,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.89,"sotF":4.81,"corF":4.92,"foul":12.9,"yel":1.91},"est":false},{"id":"snFRA06","name":"Rennes","league":"FRA","xgf":1.699,"xga":1.451,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.15,"sotF":5.44,"corF":5.9,"foul":12.59,"yel":1.89},"est":false},{"id":"snFRA07","name":"Lille","league":"FRA","xgf":1.504,"xga":1.274,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.07,"sotF":4.68,"corF":4.99,"foul":11.19,"yel":2.14},"est":false},{"id":"snFRA08","name":"Lorient","league":"FRA","xgf":1.304,"xga":1.45,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.43,"sotF":3.78,"corF":3.83,"foul":10.1,"yel":1.45},"est":false},{"id":"snFRA09","name":"Brest","league":"FRA","xgf":1.427,"xga":1.446,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.78,"sotF":4.29,"corF":3.8,"foul":12.98,"yel":1.77},"est":false},{"id":"snFRA10","name":"Lens","league":"FRA","xgf":1.717,"xga":1.319,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.71,"sotF":5.45,"corF":5.95,"foul":12.84,"yel":2.02},"est":false},{"id":"snFRA11","name":"Nice","league":"FRA","xgf":1.45,"xga":1.537,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.4,"sotF":4.48,"corF":5.14,"foul":11.27,"yel":1.93},"est":false},{"id":"snFRA12","name":"Toulouse","league":"FRA","xgf":1.434,"xga":1.379,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.12,"sotF":4.43,"corF":4.53,"foul":14.12,"yel":2.07},"est":false},{"id":"snFRA13","name":"Le Mans","league":"FRA","xgf":1.347,"xga":1.594,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.28,"sotF":3.75,"corF":3.9,"foul":14.74,"yel":2.52},"est":false},{"id":"snFRA14","name":"Troyes","league":"FRA","xgf":1.344,"xga":1.466,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.98,"sotF":3.53,"corF":5.59,"foul":12.08,"yel":1.65},"est":false},{"id":"snFRA15","name":"Strasbourg","league":"FRA","xgf":1.504,"xga":1.49,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.29,"sotF":4.8,"corF":4.15,"foul":11.71,"yel":1.79},"est":false},{"id":"snFRA16","name":"Auxerre","league":"FRA","xgf":1.297,"xga":1.558,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.8,"sotF":3.86,"corF":4.37,"foul":14.29,"yel":1.98},"est":false},{"id":"snFRA17","name":"Angers","league":"FRA","xgf":1.136,"xga":1.739,"form":"","abs":{"att":0,"def":0},"ex":{"shF":9.77,"sotF":3.11,"corF":4.1,"foul":11.17,"yel":1.6},"est":false},{"id":"snFRA18","name":"Le Havre","league":"FRA","xgf":1.326,"xga":1.576,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.97,"sotF":3.85,"corF":4.23,"foul":13.57,"yel":1.73},"est":false},{"id":"snPOR01","name":"Porto","league":"POR","xgf":1.7,"xga":1.007,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.12,"sotF":5.58,"corF":6.17,"foul":14.12,"yel":2.2},"est":false},{"id":"snPOR02","name":"Benfica","league":"POR","xgf":1.915,"xga":1.08,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.58,"sotF":6.41,"corF":7.36,"foul":11.34,"yel":1.84},"est":false},{"id":"snPOR03","name":"Sporting CP","league":"POR","xgf":1.892,"xga":1.02,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.57,"sotF":6.44,"corF":6.21,"foul":11.94,"yel":2.15},"est":false},{"id":"snPOR04","name":"Santa Clara","league":"POR","xgf":1.231,"xga":1.194,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.04,"sotF":3.43,"corF":4.37,"foul":15.35,"yel":2.92},"est":false},{"id":"snPOR05","name":"Arouca","league":"POR","xgf":1.272,"xga":1.393,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.24,"sotF":3.8,"corF":3.94,"foul":13.1,"yel":2.71},"est":false},{"id":"snPOR06","name":"Académico de Viseu","league":"POR","xgf":1.331,"xga":1.582,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.13,"sotF":3.9,"corF":4.1,"foul":12.48,"yel":2.85},"est":false},{"id":"snPOR07","name":"Gil Vicente","league":"POR","xgf":1.334,"xga":1.254,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.63,"sotF":3.93,"corF":4.6,"foul":13.17,"yel":2.16},"est":false},{"id":"snPOR08","name":"Braga","league":"POR","xgf":1.489,"xga":1.173,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.21,"sotF":4.71,"corF":5.55,"foul":13.06,"yel":2.24},"est":false},{"id":"snPOR09","name":"Alverca","league":"POR","xgf":1.259,"xga":1.42,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.8,"sotF":3.75,"corF":4.47,"foul":13.37,"yel":2.11},"est":false},{"id":"snPOR10","name":"Famalicão","league":"POR","xgf":1.301,"xga":1.272,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.44,"sotF":3.93,"corF":5.26,"foul":13.86,"yel":2.4},"est":false},{"id":"snPOR11","name":"Nacional","league":"POR","xgf":1.307,"xga":1.538,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.97,"sotF":3.87,"corF":4.26,"foul":13.68,"yel":2.59},"est":false},{"id":"snPOR12","name":"Moreirense","league":"POR","xgf":1.131,"xga":1.43,"form":"","abs":{"att":0,"def":0},"ex":{"shF":9.47,"sotF":3.28,"corF":3.42,"foul":13.76,"yel":2.46},"est":false},{"id":"snPOR13","name":"Estrela da Amadora","league":"POR","xgf":1.181,"xga":1.473,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.7,"sotF":3.37,"corF":3.65,"foul":13.85,"yel":2.61},"est":false},{"id":"snPOR14","name":"Vitória Guimarães","league":"POR","xgf":1.402,"xga":1.22,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.96,"sotF":4.1,"corF":5.4,"foul":15.19,"yel":2.63},"est":false},{"id":"snPOR15","name":"Rio Ave","league":"POR","xgf":1.201,"xga":1.572,"form":"","abs":{"att":0,"def":0},"ex":{"shF":9.75,"sotF":3.63,"corF":3.92,"foul":12.9,"yel":2.41},"est":false},{"id":"snPOR16","name":"Casa Pia","league":"POR","xgf":1.087,"xga":1.525,"form":"","abs":{"att":0,"def":0},"ex":{"shF":9.54,"sotF":3.02,"corF":4.02,"foul":14.54,"yel":2.5},"est":false},{"id":"snPOR17","name":"Marítimo","league":"POR","xgf":1.267,"xga":1.555,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.77,"sotF":3.46,"corF":4.68,"foul":15.7,"yel":2.94},"est":false},{"id":"snPOR18","name":"Estoril","league":"POR","xgf":1.32,"xga":1.467,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.51,"sotF":4.02,"corF":4.46,"foul":13.12,"yel":2.25},"est":false},{"id":"snNED01","name":"PSV Eindhoven","league":"NED","xgf":2.185,"xga":1.374,"form":"","abs":{"att":0,"def":0},"ex":{"shF":18.66,"sotF":7.39,"corF":6.83,"foul":9.95,"yel":1.49},"est":false},{"id":"snNED02","name":"Ajax","league":"NED","xgf":1.897,"xga":1.42,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.4,"sotF":6.15,"corF":5.38,"foul":9.66,"yel":1.68},"est":false},{"id":"snNED03","name":"Heerenveen","league":"NED","xgf":1.7,"xga":1.58,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.71,"sotF":5.32,"corF":5.21,"foul":10.11,"yel":1.28},"est":false},{"id":"snNED04","name":"Twente","league":"NED","xgf":1.973,"xga":1.274,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.92,"sotF":6.34,"corF":5.92,"foul":10.56,"yel":1.26},"est":false},{"id":"snNED05","name":"AZ Alkmaar","league":"NED","xgf":1.815,"xga":1.304,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.55,"sotF":5.83,"corF":6.28,"foul":10.62,"yel":1.65},"est":false},{"id":"snNED06","name":"Feyenoord","league":"NED","xgf":2.029,"xga":1.366,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.56,"sotF":6.7,"corF":6.71,"foul":9.22,"yel":1.3},"est":false},{"id":"snNED07","name":"Fortuna Sittard","league":"NED","xgf":1.36,"xga":1.772,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.44,"sotF":3.94,"corF":3.82,"foul":11.56,"yel":1.89},"est":false},{"id":"snNED08","name":"Groningen","league":"NED","xgf":1.771,"xga":1.587,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.95,"sotF":5.69,"corF":4.98,"foul":10.54,"yel":1.52},"est":false},{"id":"snNED09","name":"NEC Nijmegen","league":"NED","xgf":1.772,"xga":1.495,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.59,"sotF":5.58,"corF":5.87,"foul":10.93,"yel":1.76},"est":false},{"id":"snNED10","name":"Excelsior","league":"NED","xgf":1.421,"xga":1.713,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.83,"sotF":4.16,"corF":4.25,"foul":11.32,"yel":1.24},"est":false},{"id":"snNED11","name":"Go Ahead Eagles","league":"NED","xgf":1.643,"xga":1.794,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.33,"sotF":5.22,"corF":5.5,"foul":8.76,"yel":1.29},"est":false},{"id":"snNED12","name":"Cambuur","league":"NED","xgf":1.619,"xga":1.743,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.37,"sotF":5.02,"corF":4.16,"foul":11.85,"yel":1.92},"est":false},{"id":"snNED13","name":"Utrecht","league":"NED","xgf":1.653,"xga":1.706,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.22,"sotF":5.13,"corF":4.96,"foul":12.36,"yel":1.69},"est":false},{"id":"snNED14","name":"PEC Zwolle","league":"NED","xgf":1.373,"xga":1.871,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.57,"sotF":3.99,"corF":4.21,"foul":11.02,"yel":1.47},"est":false},{"id":"snNED15","name":"Sparta Rotterdam","league":"NED","xgf":1.526,"xga":1.781,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.08,"sotF":4.6,"corF":4.81,"foul":10.4,"yel":1.76},"est":false},{"id":"snNED16","name":"Telstar","league":"NED","xgf":1.471,"xga":1.925,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.3,"sotF":4.35,"corF":4.54,"foul":10.91,"yel":1.27},"est":false},{"id":"snNED17","name":"ADO Den Haag","league":"NED","xgf":1.499,"xga":1.82,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.85,"sotF":4.13,"corF":3.86,"foul":13.06,"yel":1.74},"est":false},{"id":"snNED18","name":"Willem II","league":"NED","xgf":1.213,"xga":1.976,"form":"","abs":{"att":0,"def":0},"ex":{"shF":9.93,"sotF":2.92,"corF":3.46,"foul":10.37,"yel":1.61},"est":false},{"id":"snBEL01","name":"Union SG","league":"BEL","xgf":1.786,"xga":1.035,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.68,"sotF":5.79,"corF":5.78,"foul":11.85,"yel":2.14},"est":false},{"id":"snBEL02","name":"Club Brugge","league":"BEL","xgf":1.97,"xga":1.273,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.74,"sotF":6.49,"corF":6.77,"foul":9.54,"yel":1.38},"est":false},{"id":"snBEL03","name":"Gent","league":"BEL","xgf":1.422,"xga":1.586,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.45,"sotF":4.31,"corF":4.81,"foul":10.13,"yel":1.75},"est":false},{"id":"snBEL04","name":"Charleroi","league":"BEL","xgf":1.555,"xga":1.388,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.25,"sotF":4.77,"corF":5.32,"foul":11.03,"yel":2.04},"est":false},{"id":"snBEL05","name":"Anderlecht","league":"BEL","xgf":1.594,"xga":1.474,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.59,"sotF":4.92,"corF":5.4,"foul":12.36,"yel":2.22},"est":false},{"id":"snBEL06","name":"Standard Liège","league":"BEL","xgf":1.319,"xga":1.574,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.47,"sotF":3.88,"corF":4.55,"foul":10.34,"yel":1.58},"est":false},{"id":"snBEL07","name":"Genk","league":"BEL","xgf":1.689,"xga":1.385,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.43,"sotF":5.31,"corF":5.27,"foul":11.12,"yel":1.6},"est":false},{"id":"snBEL08","name":"Zulte Waregem","league":"BEL","xgf":1.472,"xga":1.552,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.92,"sotF":4.5,"corF":4.47,"foul":11.06,"yel":1.48},"est":false},{"id":"snBEL09","name":"Lommel United","league":"BEL","xgf":1.344,"xga":1.639,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.46,"sotF":3.63,"corF":4.6,"foul":8.64,"yel":1.24},"est":false},{"id":"snBEL10","name":"Waasland-Beveren","league":"BEL","xgf":1.479,"xga":1.566,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.59,"sotF":4.57,"corF":6.62,"foul":10.49,"yel":2.24},"est":false},{"id":"snBEL11","name":"OH Leuven","league":"BEL","xgf":1.379,"xga":1.553,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.32,"sotF":3.94,"corF":4.8,"foul":13.24,"yel":2.34},"est":false},{"id":"snBEL12","name":"Cercle Brugge","league":"BEL","xgf":1.531,"xga":1.58,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.81,"sotF":4.7,"corF":5.37,"foul":11.49,"yel":1.76},"est":false},{"id":"snBEL13","name":"Sint-Truiden","league":"BEL","xgf":1.571,"xga":1.437,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.48,"sotF":4.81,"corF":5.52,"foul":10.47,"yel":1.79},"est":false},{"id":"snBEL14","name":"Westerlo","league":"BEL","xgf":1.573,"xga":1.559,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.27,"sotF":4.85,"corF":4.9,"foul":10.94,"yel":1.77},"est":false},{"id":"snBEL15","name":"Antwerp","league":"BEL","xgf":1.457,"xga":1.654,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.9,"sotF":4.38,"corF":4.88,"foul":12.76,"yel":2.29},"est":false},{"id":"snBEL16","name":"Mechelen","league":"BEL","xgf":1.308,"xga":1.641,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.24,"sotF":3.87,"corF":4.89,"foul":10.67,"yel":1.98},"est":false},{"id":"snBEL17","name":"La Louvière","league":"BEL","xgf":1.277,"xga":1.572,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.57,"sotF":3.53,"corF":4.54,"foul":11.76,"yel":2.08},"est":false},{"id":"snBEL18","name":"Kortrijk","league":"BEL","xgf":1.279,"xga":1.644,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.33,"sotF":3.51,"corF":4.09,"foul":12.53,"yel":2.21},"est":false},{"id":"snTUR01","name":"Galatasaray","league":"TUR","xgf":1.966,"xga":1.212,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.99,"sotF":6.42,"corF":6.16,"foul":12.58,"yel":1.94},"est":false},{"id":"snTUR02","name":"Trabzonspor","league":"TUR","xgf":1.677,"xga":1.461,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.64,"sotF":5.35,"corF":4.97,"foul":11.68,"yel":1.7},"est":false},{"id":"snTUR03","name":"Beşiktaş","league":"TUR","xgf":1.862,"xga":1.281,"form":"","abs":{"att":0,"def":0},"ex":{"shF":16.27,"sotF":6.13,"corF":5.7,"foul":13.43,"yel":2.11},"est":false},{"id":"snTUR04","name":"Amedspor","league":"TUR","xgf":1.623,"xga":1.391,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.17,"sotF":5.28,"corF":5.53,"foul":14.56,"yel":2.88},"est":false},{"id":"snTUR05","name":"Fenerbahçe","league":"TUR","xgf":1.987,"xga":1.284,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.2,"sotF":6.68,"corF":6.46,"foul":12.14,"yel":2.24},"est":false},{"id":"snTUR06","name":"Kasımpaşa","league":"TUR","xgf":1.322,"xga":1.419,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.56,"sotF":3.88,"corF":4.24,"foul":14.57,"yel":2.57},"est":false},{"id":"snTUR07","name":"Kocaelispor","league":"TUR","xgf":1.292,"xga":1.274,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.45,"sotF":3.64,"corF":4.12,"foul":14.63,"yel":2.35},"est":false},{"id":"snTUR08","name":"Başakşehir","league":"TUR","xgf":1.52,"xga":1.435,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.17,"sotF":4.72,"corF":4.66,"foul":13.23,"yel":2.11},"est":false},{"id":"snTUR09","name":"Rizespor","league":"TUR","xgf":1.5,"xga":1.518,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.72,"sotF":4.54,"corF":4.86,"foul":12.58,"yel":2.18},"est":false},{"id":"snTUR10","name":"Göztepe","league":"TUR","xgf":1.614,"xga":1.394,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.0,"sotF":4.99,"corF":4.82,"foul":16.89,"yel":2.37},"est":false},{"id":"snTUR11","name":"Çorum","league":"TUR","xgf":1.535,"xga":1.541,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.41,"sotF":4.87,"corF":4.14,"foul":13.5,"yel":2.01},"est":false},{"id":"snTUR12","name":"Gençlerbirliği","league":"TUR","xgf":1.24,"xga":1.625,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.06,"sotF":3.39,"corF":4.06,"foul":13.67,"yel":2.27},"est":false},{"id":"snTUR13","name":"Erzurumspor","league":"TUR","xgf":1.284,"xga":1.56,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.67,"sotF":3.32,"corF":3.49,"foul":12.15,"yel":1.4},"est":false},{"id":"snTUR14","name":"Konyaspor","league":"TUR","xgf":1.312,"xga":1.42,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.78,"sotF":3.78,"corF":4.12,"foul":12.36,"yel":2.41},"est":false},{"id":"snTUR15","name":"Samsunspor","league":"TUR","xgf":1.385,"xga":1.499,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.52,"sotF":4.08,"corF":4.76,"foul":14.04,"yel":2.14},"est":false},{"id":"snTUR16","name":"Alanyaspor","league":"TUR","xgf":1.304,"xga":1.425,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.79,"sotF":3.73,"corF":4.58,"foul":12.49,"yel":2.38},"est":false},{"id":"snTUR17","name":"Gaziantep","league":"TUR","xgf":1.393,"xga":1.575,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.14,"sotF":4.13,"corF":4.48,"foul":12.36,"yel":2.42},"est":false},{"id":"snTUR18","name":"Eyüpspor","league":"TUR","xgf":1.194,"xga":1.66,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.05,"sotF":3.37,"corF":3.55,"foul":11.11,"yel":2.07},"est":false},{"id":"snSCO01","name":"Rangers","league":"SCO","xgf":2.038,"xga":1.185,"form":"","abs":{"att":0,"def":0},"ex":{"shF":18.81,"sotF":6.67,"corF":6.98,"foul":12.1,"yel":1.72},"est":false},{"id":"snSCO02","name":"Celtic","league":"SCO","xgf":2.051,"xga":1.148,"form":"","abs":{"att":0,"def":0},"ex":{"shF":18.45,"sotF":6.79,"corF":7.95,"foul":11.26,"yel":1.69},"est":false},{"id":"snSCO03","name":"Hearts","league":"SCO","xgf":1.7,"xga":1.176,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.2,"sotF":5.39,"corF":5.92,"foul":11.1,"yel":1.76},"est":false},{"id":"snSCO04","name":"Falkirk","league":"SCO","xgf":1.321,"xga":1.607,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.4,"sotF":3.86,"corF":4.5,"foul":13.18,"yel":2.15},"est":false},{"id":"snSCO05","name":"Dundee United","league":"SCO","xgf":1.539,"xga":1.655,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.46,"sotF":4.79,"corF":5.3,"foul":11.64,"yel":1.98},"est":false},{"id":"snSCO06","name":"St Johnstone","league":"SCO","xgf":1.263,"xga":1.664,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.28,"sotF":3.47,"corF":3.96,"foul":10.78,"yel":1.62},"est":false},{"id":"snSCO07","name":"Dundee","league":"SCO","xgf":1.265,"xga":1.735,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.96,"sotF":3.68,"corF":4.41,"foul":9.97,"yel":1.46},"est":false},{"id":"snSCO08","name":"St Mirren","league":"SCO","xgf":1.311,"xga":1.455,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.86,"sotF":3.8,"corF":4.82,"foul":12.8,"yel":2.21},"est":false},{"id":"snSCO09","name":"Aberdeen","league":"SCO","xgf":1.311,"xga":1.632,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.28,"sotF":3.73,"corF":5.25,"foul":12.88,"yel":2.17},"est":false},{"id":"snSCO10","name":"Kilmarnock","league":"SCO","xgf":1.406,"xga":1.6,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.41,"sotF":4.23,"corF":4.9,"foul":12.42,"yel":2.04},"est":false},{"id":"snSCO11","name":"Motherwell","league":"SCO","xgf":1.453,"xga":1.523,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.61,"sotF":4.45,"corF":4.63,"foul":11.49,"yel":1.77},"est":false},{"id":"snSCO12","name":"Hibernian","league":"SCO","xgf":1.383,"xga":1.428,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.88,"sotF":4.03,"corF":5.31,"foul":11.09,"yel":1.86},"est":false},{"id":"snITA01","name":"Lazio","league":"ITA","xgf":1.448,"xga":1.359,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.4,"sotF":4.48,"corF":4.78,"foul":10.96,"yel":2.03},"est":false},{"id":"snITA02","name":"Inter","league":"ITA","xgf":1.89,"xga":1.199,"form":"","abs":{"att":0,"def":0},"ex":{"shF":17.72,"sotF":6.07,"corF":6.08,"foul":11.34,"yel":1.51},"est":false},{"id":"snITA03","name":"Milan","league":"ITA","xgf":1.514,"xga":1.317,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.37,"sotF":4.69,"corF":4.43,"foul":10.22,"yel":1.76},"est":false},{"id":"snITA04","name":"Roma","league":"ITA","xgf":1.641,"xga":1.304,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.06,"sotF":5.12,"corF":5.58,"foul":12.3,"yel":2.02},"est":false},{"id":"snITA05","name":"Como","league":"ITA","xgf":1.666,"xga":1.146,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.34,"sotF":5.24,"corF":5.22,"foul":11.51,"yel":1.75},"est":false},{"id":"snITA06","name":"Frosinone","league":"ITA","xgf":1.901,"xga":1.734,"form":"","abs":{"att":0,"def":0},"ex":{"shF":18.47,"sotF":6.73,"corF":6.93,"foul":14.6,"yel":1.9},"est":false},{"id":"snITA07","name":"Juventus","league":"ITA","xgf":1.686,"xga":1.113,"form":"","abs":{"att":0,"def":0},"ex":{"shF":15.42,"sotF":5.31,"corF":6.0,"foul":11.99,"yel":1.45},"est":false},{"id":"snITA08","name":"Bologna","league":"ITA","xgf":1.425,"xga":1.224,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.15,"sotF":4.24,"corF":4.68,"foul":13.05,"yel":1.87},"est":false},{"id":"snITA09","name":"Atalanta","league":"ITA","xgf":1.633,"xga":1.475,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.37,"sotF":5.18,"corF":5.02,"foul":11.35,"yel":1.58},"est":false},{"id":"snITA10","name":"Napoli","league":"ITA","xgf":1.641,"xga":1.188,"form":"","abs":{"att":0,"def":0},"ex":{"shF":14.73,"sotF":5.17,"corF":5.76,"foul":10.3,"yel":1.28},"est":false},{"id":"snITA11","name":"Genoa","league":"ITA","xgf":1.222,"xga":1.473,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.17,"sotF":3.43,"corF":3.93,"foul":11.53,"yel":1.7},"est":false},{"id":"snITA12","name":"Cagliari","league":"ITA","xgf":1.23,"xga":1.556,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.98,"sotF":3.5,"corF":4.04,"foul":12.89,"yel":1.85},"est":false},{"id":"snITA13","name":"Torino","league":"ITA","xgf":1.283,"xga":1.512,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.38,"sotF":3.74,"corF":4.0,"foul":12.5,"yel":1.79},"est":false},{"id":"snITA14","name":"Monza","league":"ITA","xgf":1.35,"xga":1.627,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.3,"sotF":4.03,"corF":3.72,"foul":12.06,"yel":1.98},"est":false},{"id":"snITA15","name":"Lecce","league":"ITA","xgf":1.219,"xga":1.501,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.27,"sotF":3.4,"corF":4.45,"foul":12.97,"yel":1.9},"est":false},{"id":"snITA16","name":"Fiorentina","league":"ITA","xgf":1.469,"xga":1.448,"form":"","abs":{"att":0,"def":0},"ex":{"shF":13.77,"sotF":4.38,"corF":4.63,"foul":12.23,"yel":2.11},"est":false},{"id":"snITA17","name":"Sassuolo","league":"ITA","xgf":1.329,"xga":1.703,"form":"","abs":{"att":0,"def":0},"ex":{"shF":11.76,"sotF":3.9,"corF":3.92,"foul":11.06,"yel":1.97},"est":false},{"id":"snITA18","name":"Parma","league":"ITA","xgf":1.151,"xga":1.611,"form":"","abs":{"att":0,"def":0},"ex":{"shF":10.65,"sotF":3.09,"corF":3.69,"foul":10.77,"yel":1.71},"est":false},{"id":"snITA19","name":"Venezia","league":"ITA","xgf":1.345,"xga":1.651,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.85,"sotF":3.71,"corF":4.03,"foul":11.52,"yel":2.14},"est":false},{"id":"snITA20","name":"Udinese","league":"ITA","xgf":1.345,"xga":1.524,"form":"","abs":{"att":0,"def":0},"ex":{"shF":12.36,"sotF":3.93,"corF":4.46,"foul":12.71,"yel":1.93},"est":false}],"fixtures":[{"date":"2026-12-16","time":"19:30","comp":"C-ENG1","compName":"Carabao Cup","round":"Quarts de finale","fmt":"ko1","home":"snENG20","away":"snENG17","pressure":0.45,"why":"quart de finale"},{"date":"2026-12-16","time":"20:00","comp":"C-ENG1","compName":"Carabao Cup","round":"Quarts de finale","fmt":"ko1","home":"snENG04","away":"snENG11","pressure":0.45,"why":"quart de finale"},{"date":"2026-12-17","time":"20:00","comp":"E2","compName":"Ligue Conférence","round":"Journée 6","fmt":"lg","home":"snNED02","away":"snESP18","pressure":0.25,"why":"dernière journée de phase de ligue"},{"date":"2026-12-18","time":"17:00","comp":"L-TUR","compName":"Süper Lig","round":"","fmt":"lg","home":"snTUR04","away":"snTUR10","pressure":0.15,"why":""},{"date":"2026-12-18","time":"17:00","comp":"L-TUR","compName":"Süper Lig","round":"","fmt":"lg","home":"snTUR06","away":"snTUR05","pressure":0.3,"why":"haut de tableau"},{"date":"2026-12-18","time":"17:30","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA06","away":"snITA01","pressure":0.25,"why":"Lazio leader"},{"date":"2026-12-18","time":"19:00","comp":"L-NED","compName":"Eredivisie","round":"","fmt":"lg","home":"snNED16","away":"snNED18","pressure":0.35,"why":"bas de tableau"},{"date":"2026-12-18","time":"19:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER04","away":"snGER07","pressure":0.2,"why":""},{"date":"2026-12-18","time":"19:45","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA15","away":"snITA02","pressure":0.2,"why":""},{"date":"2026-12-18","time":"19:45","comp":"L-BEL","compName":"Pro League","round":"","fmt":"lg","home":"snBEL15","away":"snBEL11","pressure":0.2,"why":""},{"date":"2026-12-19","time":"12:30","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG05","away":"snENG10","pressure":0.15,"why":""},{"date":"2026-12-19","time":"13:00","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP05","away":"snESP09","pressure":0.15,"why":""},{"date":"2026-12-19","time":"14:00","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA17","away":"snITA18","pressure":0.35,"why":"maintien"},{"date":"2026-12-19","time":"14:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER02","away":"snGER06","pressure":0.15,"why":""},{"date":"2026-12-19","time":"14:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER09","away":"snGER15","pressure":0.2,"why":""},{"date":"2026-12-19","time":"14:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER12","away":"snGER11","pressure":0.2,"why":""},{"date":"2026-12-19","time":"14:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER08","away":"snGER14","pressure":0.25,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG11","away":"snENG15","pressure":0.15,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG07","away":"snENG16","pressure":0.15,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG02","away":"snENG06","pressure":0.2,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-SCO","compName":"Scottish Premiership","round":"","fmt":"lg","home":"snSCO05","away":"snSCO10","pressure":0.15,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-SCO","compName":"Scottish Premiership","round":"","fmt":"lg","home":"snSCO12","away":"snSCO06","pressure":0.15,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-SCO","compName":"Scottish Premiership","round":"","fmt":"lg","home":"snSCO11","away":"snSCO07","pressure":0.15,"why":""},{"date":"2026-12-19","time":"15:00","comp":"L-SCO","compName":"Scottish Premiership","round":"","fmt":"lg","home":"snSCO08","away":"snSCO04","pressure":0.15,"why":""},{"date":"2026-12-19","time":"15:15","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP15","away":"snESP14","pressure":0.15,"why":""},{"date":"2026-12-19","time":"17:00","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA03","away":"snITA05","pressure":0.25,"why":"haut de tableau"},{"date":"2026-12-19","time":"17:30","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG04","away":"snENG12","pressure":0.35,"why":"gros choc"},{"date":"2026-12-19","time":"17:30","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP12","away":"snESP08","pressure":0.15,"why":""},{"date":"2026-12-19","time":"17:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER05","away":"snGER01","pressure":0.4,"why":"choc du haut de tableau"},{"date":"2026-12-19","time":"19:45","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA04","away":"snITA07","pressure":0.5,"why":"choc, course à l'Europe"},{"date":"2026-12-19","time":"20:00","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP01","away":"snESP06","pressure":0.2,"why":""},{"date":"2026-12-20","time":"10:30","comp":"L-TUR","compName":"Süper Lig","round":"","fmt":"lg","home":"snTUR12","away":"snTUR11","pressure":0.3,"why":"maintien"},{"date":"2026-12-20","time":"11:15","comp":"L-NED","compName":"Eredivisie","round":"","fmt":"lg","home":"snNED09","away":"snNED17","pressure":0.15,"why":""},{"date":"2026-12-20","time":"11:30","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA16","away":"snITA08","pressure":0.3,"why":"maintien"},{"date":"2026-12-20","time":"12:00","comp":"L-SCO","compName":"Scottish Premiership","round":"","fmt":"lg","home":"snSCO09","away":"snSCO02","pressure":0.35,"why":""},{"date":"2026-12-20","time":"12:30","comp":"L-BEL","compName":"Pro League","round":"","fmt":"lg","home":"snBEL06","away":"snBEL05","pressure":0.5,"why":"classique"},{"date":"2026-12-20","time":"13:00","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP13","away":"snESP20","pressure":0.3,"why":"maintien"},{"date":"2026-12-20","time":"13:00","comp":"L-TUR","compName":"Süper Lig","round":"","fmt":"lg","home":"snTUR15","away":"snTUR17","pressure":0.3,"why":"maintien"},{"date":"2026-12-20","time":"13:30","comp":"L-NED","compName":"Eredivisie","round":"","fmt":"lg","home":"snNED06","away":"snNED04","pressure":0.3,"why":""},{"date":"2026-12-20","time":"13:30","comp":"L-NED","compName":"Eredivisie","round":"","fmt":"lg","home":"snNED12","away":"snNED08","pressure":0.15,"why":""},{"date":"2026-12-20","time":"14:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG03","away":"snENG18","pressure":0.15,"why":""},{"date":"2026-12-20","time":"14:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG14","away":"snENG13","pressure":0.2,"why":""},{"date":"2026-12-20","time":"14:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG17","away":"snENG20","pressure":0.2,"why":"bas de tableau"},{"date":"2026-12-20","time":"14:00","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA13","away":"snITA12","pressure":0.15,"why":""},{"date":"2026-12-20","time":"14:00","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA19","away":"snITA14","pressure":0.35,"why":"maintien"},{"date":"2026-12-20","time":"14:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER03","away":"snGER10","pressure":0.2,"why":""},{"date":"2026-12-20","time":"14:30","comp":"L-SCO","compName":"Scottish Premiership","round":"","fmt":"lg","home":"snSCO01","away":"snSCO03","pressure":0.5,"why":"course au titre"},{"date":"2026-12-20","time":"15:00","comp":"L-BEL","compName":"Pro League","round":"","fmt":"lg","home":"snBEL13","away":"snBEL18","pressure":0.25,"why":""},{"date":"2026-12-20","time":"15:15","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP16","away":"snESP03","pressure":0.2,"why":""},{"date":"2026-12-20","time":"15:30","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR11","away":"snPOR12","pressure":0.15,"why":""},{"date":"2026-12-20","time":"15:45","comp":"L-NED","compName":"Eredivisie","round":"","fmt":"lg","home":"snNED11","away":"snNED02","pressure":0.2,"why":""},{"date":"2026-12-20","time":"16:00","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR10","away":"snPOR01","pressure":0.3,"why":"date à confirmer (20 ou 21 déc.)"},{"date":"2026-12-20","time":"16:00","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR15","away":"snPOR02","pressure":0.3,"why":"date à confirmer (20 ou 21 déc.)"},{"date":"2026-12-20","time":"16:00","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR08","away":"snPOR06","pressure":0.15,"why":""},{"date":"2026-12-20","time":"16:00","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR03","away":"snPOR18","pressure":0.2,"why":""},{"date":"2026-12-20","time":"16:00","comp":"L-TUR","compName":"Süper Lig","round":"","fmt":"lg","home":"snTUR03","away":"snTUR09","pressure":0.2,"why":""},{"date":"2026-12-20","time":"16:30","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG01","away":"snENG19","pressure":0.45,"why":"leader contre grand club"},{"date":"2026-12-20","time":"16:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER17","away":"snGER13","pressure":0.25,"why":""},{"date":"2026-12-20","time":"17:00","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA11","away":"snITA20","pressure":0.25,"why":""},{"date":"2026-12-20","time":"17:30","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP10","away":"snESP19","pressure":0.2,"why":""},{"date":"2026-12-20","time":"17:30","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP18","away":"snESP17","pressure":0.3,"why":"maintien"},{"date":"2026-12-20","time":"17:30","comp":"L-BEL","compName":"Pro League","round":"","fmt":"lg","home":"snBEL01","away":"snBEL02","pressure":0.5,"why":"leader contre 2e"},{"date":"2026-12-20","time":"18:00","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR13","away":"snPOR17","pressure":0.3,"why":"maintien"},{"date":"2026-12-20","time":"18:15","comp":"L-BEL","compName":"Pro League","round":"","fmt":"lg","home":"snBEL14","away":"snBEL03","pressure":0.15,"why":""},{"date":"2026-12-20","time":"18:30","comp":"L-GER","compName":"Bundesliga","round":"","fmt":"lg","home":"snGER16","away":"snGER18","pressure":0.4,"why":"maintien"},{"date":"2026-12-20","time":"19:00","comp":"L-NED","compName":"Eredivisie","round":"","fmt":"lg","home":"snNED01","away":"snNED14","pressure":0.2,"why":""},{"date":"2026-12-20","time":"19:45","comp":"L-ITA","compName":"Serie A","round":"","fmt":"lg","home":"snITA09","away":"snITA10","pressure":0.35,"why":""},{"date":"2026-12-20","time":"20:00","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP11","away":"snESP02","pressure":0.25,"why":""},{"date":"2026-12-20","time":"20:30","comp":"L-POR","compName":"Liga Portugal","round":"","fmt":"lg","home":"snPOR04","away":"snPOR14","pressure":0.15,"why":""},{"date":"2026-12-21","time":"17:00","comp":"L-TUR","compName":"Süper Lig","round":"","fmt":"lg","home":"snTUR02","away":"snTUR07","pressure":0.25,"why":""},{"date":"2026-12-21","time":"20:00","comp":"L-ENG","compName":"Premier League","round":"","fmt":"lg","home":"snENG08","away":"snENG09","pressure":0.3,"why":""},{"date":"2026-12-21","time":"20:00","comp":"L-ESP","compName":"La Liga","round":"","fmt":"lg","home":"snESP07","away":"snESP04","pressure":0.3,"why":""}]};
+/* ===================== OUTILS ===================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx=(x,d)=>x.toFixed(d).replace('.',',');
+const pc=p=>fx(p*100,1)+' %';
+const od=p=>p>0.0005?fx(1/p,2):'—';
+const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:NaN};
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+
+let S=JSON.parse(JSON.stringify(DEF));
+(function(){const o=load('xgcalc.settings.v1',{});Object.keys(o).forEach(k=>{if(k==='avg'||k==='str')Object.assign(S[k],o[k]);else S[k]=o[k]})})();
+let TEAMS=load('xgcalc.teams.v1',[]);
+if(!Array.isArray(TEAMS))TEAMS=[];
+const saveS=()=>save('xgcalc.settings.v1',S);
+const saveT=()=>save('xgcalc.teams.v1',TEAMS);
+
+function lAvg(id){
+  const ts=TEAMS.filter(t=>t.league===id&&t.xgf>0);
+  if(ts.length>=8)return ts.reduce((a,t)=>a+t.xgf,0)/ts.length;
+  return S.avg[id]||1.4;
+}
+
+/* ===================== MATHS ===================== */
+function pmf(mean,vf,n){
+  mean=Math.max(mean,1e-9);vf=Math.max(vf,1);
+  n=n||Math.ceil(mean+8*Math.sqrt(mean*vf)+10);
+  const a=new Array(n+1);
+  if(vf<=1.001){a[0]=Math.exp(-mean);for(let k=1;k<=n;k++)a[k]=a[k-1]*mean/k}
+  else{const r=mean/(vf-1);a[0]=Math.pow(r/(r+mean),r);for(let k=1;k<=n;k++)a[k]=a[k-1]*(k-1+r)/k*mean/(r+mean)}
+  const s=a.reduce((x,y)=>x+y,0);return a.map(x=>x/s);
+}
+function conv(a,b){const o=new Array(a.length+b.length-1).fill(0);for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++)o[i+j]+=a[i]*b[j];return o}
+function over(p,line){let s=0;for(let k=Math.floor(line)+1;k<p.length;k++)s+=p[k];return s}
+function quant(p,q){let c=0;for(let k=0;k<p.length;k++){c+=p[k];if(c>=q)return k}return p.length-1}
+function mode(p){let b=0;for(let k=1;k<p.length;k++)if(p[k]>p[b])b=k;return b}
+
+function analyze(l1,l2){
+  const p1=pmf(l1,1),p2=pmf(l2,1);
+  let W=0,D=0,L=0;const diff={},sc=[];
+  for(let i=0;i<p1.length;i++)for(let j=0;j<p2.length;j++){
+    const p=p1[i]*p2[j];
+    if(i>j)W+=p;else if(i===j)D+=p;else L+=p;
+    diff[i-j]=(diff[i-j]||0)+p;
+    if(i<8&&j<8)sc.push([i,j,p]);
+  }
+  sc.sort((a,b)=>b[2]-a[2]);
+  return {l1,l2,p1,p2,W,D,L,diff,top:sc.slice(0,8),tot:conv(p1,p2),btts:(1-p1[0])*(1-p2[0])};
+}
+function dsum(a,b){const o={};for(const i in a)for(const j in b){const k=+i+ +j;o[k]=(o[k]||0)+a[i]*b[j]}return o}
+function dside(d){let w=0,e=0,l=0;for(const k in d){if(k>0)w+=d[k];else if(+k===0)e+=d[k];else l+=d[k]}return {w,e,l}}
+
+function knockout(diffReg,etLam){
+  const reg=dside(diffReg);
+  const et=analyze(etLam[0]/3,etLam[1]/3);
+  const pen=S.pen/100;
+  const q1=reg.w+reg.e*(et.W+et.D*pen);
+  return {reg,etW:et.W,etD:et.D,etL:et.L,pen,q1,q2:1-q1,
+    viaET1:reg.e*et.W,viaET2:reg.e*et.L,viaPen1:reg.e*et.D*pen,viaPen2:reg.e*et.D*(1-pen)};
+}
+
+/* ===================== MODÈLE D'ÉQUIPES ===================== */
+function lambdas(t1,t2,venue,comp){
+  const h=S.h;
+  const m1=venue==='1'?1+h/2:venue==='2'?1-h/2:1;
+  const m2=venue==='1'?1-h/2:venue==='2'?1+h/2:1;
+  const a1=lAvg(t1.league),a2=lAvg(t2.league),same=t1.league===t2.league;
+  const ref=same?a1:(comp&&comp.lg?lAvg(comp.lg):S.euroAvg);
+  const r=same?1:(S.str[t1.league]||0.6)/(S.str[t2.league]||0.6);
+  const l1=ref*(t1.xgf/a1)*(t2.xga/a2)*r*m1;
+  const l2=ref*(t2.xgf/a2)*(t1.xga/a1)/r*m2;
+  return {l1,l2,m1,m2,ref,r};
+}
+function sideStats(me,opp,lam,lamOpp,mult){
+  const mx=(me&&me.ex)||{},ox=(opp&&opp.ex)||{};
+  const xgps=(mx.shF>0&&me.xgf>0)?me.xgf/mx.shF:S.xgps;
+  const shots=lam/xgps;
+  const sr=(mx.shF>0&&mx.sotF>0)?mx.sotF/mx.shF:S.sotr;
+  const sot=shots*sr;
+  let cor;
+  if(mx.corF>0&&ox.corA>0)cor=(mx.corF+ox.corA)/2*mult;
+  else if(mx.corF>0)cor=mx.corF*mult;
+  else cor=shots*S.cps;
+  return {goals:lam,shots,sot,soff:Math.max(shots-sot,0),corners:cor,
+    fouls:mx.foul>0?mx.foul:S.fouls,yellow:mx.yel>0?mx.yel:S.yel,red:S.red,offside:mx.off>0?mx.off:S.off};
+}
+function matchStats(t1,t2,l1,l2,m1,m2){
+  const a=sideStats(t1,t2,l1,l2,m1),b=sideStats(t2,t1,l2,l1,m2);
+  a.saves=Math.max(b.sot-l2,0);b.saves=Math.max(a.sot-l1,0);
+  let pos;
+  const p1=t1&&t1.ex&&t1.ex.pos,p2=t2&&t2.ex&&t2.ex.pos;
+  if(p1>0&&p2>0)pos=p1/(p1+p2)*100;
+  else pos=Math.min(70,Math.max(30,50+22*(l1-l2)/Math.max(l1+l2,0.01)));
+  return {a,b,pos};
+}
+
+/* ===================== ÉTAT & CALCUL ===================== */
+let mode_='direct',cur=null,legIdx=0,metric='goals';
+
+function readComp(){return COMPS.find(c=>c.id===$('#comp').value)||COMPS[0]}
+function teamById(id){return TEAMS.find(t=>t.id===id)}
+function pos(x){return x>0?x:0}
+
+function readCtx(){
+  const p=Math.min(1,Math.max(0,(num($('#press').value)||0)/100));
+  const g=id=>Math.min(0.4,Math.max(0,(num($(id).value)||0)/100));
+  return {p,dp:(p-0.15)/0.85,a1:g('#ab1a'),d1:g('#ab1d'),a2:g('#ab2a'),d2:g('#ab2d')};
+}
+function fillCtx(){
+  const a=teamById($('#t1').value),b=teamById($('#t2').value);
+  const v=x=>x?String(Math.round(x*1000)/10):'0';
+  $('#ab1a').value=v(a&&a.abs&&a.abs.att);$('#ab1d').value=v(a&&a.abs&&a.abs.def);
+  $('#ab2a').value=v(b&&b.abs&&b.abs.att);$('#ab2d').value=v(b&&b.abs&&b.abs.def);
+}
+function compute(){
+  const comp=readComp(),fmt=$('#fmt').value;
+  $('#leg2Direct').hidden=!(mode_==='direct'&&fmt==='ko2');
+  $('#venueBox').hidden=(fmt==='ko2');
+  let names=['Équipe 1','Équipe 2'],legs=[],t1=null,t2=null,info='';
+  if(mode_==='direct'){
+    names=[$('#n1').value.trim()||'Équipe 1',$('#n2').value.trim()||'Équipe 2'];
+    const x1=num($('#x1').value),x2=num($('#x2').value);
+    if(!(x1>=0)||!(x2>=0)){$('#out').innerHTML='<div class="card empty">Entrez les xG des deux équipes.</div>';cur=null;return}
+    legs.push({l1:x1,l2:x2,m1:1,m2:1,title:fmt==='ko2'?'Match aller (Équipe 1 reçoit)':'Match'});
+    if(fmt==='ko2'){
+      const y1=num($('#x1b').value),y2=num($('#x2b').value);
+      if(!(y1>=0)||!(y2>=0)){$('#out').innerHTML='<div class="card empty">Entrez les xG du match retour.</div>';cur=null;return}
+      legs.push({l1:y1,l2:y2,m1:1,m2:1,title:'Match retour (Équipe 2 reçoit)'});
+    }
+  }else{
+    t1=teamById($('#t1').value);t2=teamById($('#t2').value);
+    if(!t1||!t2){$('#out').innerHTML='<div class="card empty">Ajoutez au moins deux équipes dans l\'onglet « Ma base d\'équipes », puis choisissez-les ici.<br><br><button class="b" onclick="goTab(\'base\')">Aller à ma base</button></div>';cur=null;return}
+    if(t1.id===t2.id){$('#out').innerHTML='<div class="card empty">Choisissez deux équipes différentes.</div>';cur=null;return}
+    names=[t1.name,t2.name];
+    const v1=fmt==='ko2'?'1':$('#venue').value;
+    const A=lambdas(t1,t2,v1,comp);
+    legs.push({l1:A.l1,l2:A.l2,m1:A.m1,m2:A.m2,title:fmt==='ko2'?'Match aller ('+t1.name+' reçoit)':'Match',ref:A});
+    info='xG attendus : '+fx(A.l1,2)+' – '+fx(A.l2,2)+' (moyenne de référence '+fx(A.ref,2)+(A.r!==1?', écart de niveau des championnats ×'+fx(A.r,2):'')+(A.m1!==1?', avantage domicile ×'+fx(A.m1,2)+' / ×'+fx(A.m2,2):'')+')';
+    if(fmt==='ko2'){
+      const B=lambdas(t1,t2,'2',comp);
+      legs.push({l1:B.l1,l2:B.l2,m1:B.m1,m2:B.m2,title:'Match retour ('+t2.name+' reçoit)',ref:B});
+      info+=' · retour : '+fx(B.l1,2)+' – '+fx(B.l2,2);
+    }
+  }
+  if(t1&&t2){
+    const fm_=t=>t.form?(t.name+' '+t.form+(t.formXgd!=null?' (écart xG '+(t.formXgd>=0?'+':'')+fx(t.formXgd,1)+')':'')):'';
+    const fl=[t1,t2].map(fm_).filter(Boolean);
+    if(fl.length)info+=' · Forme récente (V/N/D) : '+fl.join(' / ');
+    const ab=[t1,t2].filter(t=>t.absents).map(t=>t.name+' : '+t.absents);
+    if(ab.length)info+=' · Absents : '+ab.join(' / ');
+  }
+  $('#baseInfo').textContent=info;
+  const cx=readCtx(),pf=1-S.pg*cx.dp,cm=1+S.pc*cx.dp,fm=1+S.pf*cx.dp;
+  const f1=(1-cx.a1)*(1+cx.d2)*pf,f2=(1-cx.a2)*(1+cx.d1)*pf;
+  legs.forEach(g=>{g.l1*=f1;g.l2*=f2});
+  $('#pressV').textContent=Math.round(cx.p*100);
+  $('#ctxNote').textContent=(Math.abs(f1-1)>0.0005||Math.abs(f2-1)>0.0005||Math.abs(cm-1)>0.0005)?
+    'Effet du contexte : xG Équipe 1 ×'+fx(f1,2)+' · xG Équipe 2 ×'+fx(f2,2)+' · cartons ×'+fx(cm,2)+' · fautes ×'+fx(fm,2):'Aucun ajustement de contexte (effectif complet, pression ordinaire).';
+  legs.forEach(g=>{g.an=analyze(g.l1,g.l2);g.st=matchStats(t1,t2,g.l1,g.l2,g.m1,g.m2);
+    g.st.a.yellow*=cm;g.st.b.yellow*=cm;g.st.a.fouls*=fm;g.st.b.fouls*=fm});
+  let ko=null;
+  if(fmt==='ko1')ko=knockout(legs[0].an.diff,[legs[0].l1,legs[0].l2]);
+  if(fmt==='ko2'){const agg=dsum(legs[0].an.diff,legs[1].an.diff);ko=knockout(agg,[legs[1].l1,legs[1].l2]);ko.two=true}
+  if(legIdx>=legs.length)legIdx=0;
+  cur={names,legs,ko,fmt,comp};
+  render();
+}
+
+/* ===================== AFFICHAGE ===================== */
+function row(label,p,extra){return '<div class="r" style="--w:'+Math.min(100,p*100).toFixed(1)+'%"><span>'+label+'</span><b>'+pc(p)+'</b><i>'+od(p)+'</i></div>'}
+
+function render(){
+  if(!cur)return;
+  const {names,legs,ko,fmt}=cur,[n1,n2]=[esc(cur.names[0]),esc(cur.names[1])];
+  const g=legs[legIdx],an=g.an;
+  let h='';
+  if(legs.length>1){
+    h+='<div class="chips">'+legs.map((x,i)=>'<button data-leg="'+i+'" class="'+(i===legIdx?'on':'')+'">'+esc(x.title)+'</button>').join('')+'</div>';
+  }
+  const top=an.top[0];
+  const r1=[quant(an.p1,0.1),quant(an.p1,0.9)],r2=[quant(an.p2,0.1),quant(an.p2,0.9)],rt=[quant(an.tot,0.1),quant(an.tot,0.9)];
+  h+='<div class="card"><h2>'+n1+' – '+n2+'</h2><div class="hero">'+
+   '<div><div class="k">Score le plus probable</div><div class="v">'+top[0]+' – '+top[1]+'</div><div class="s">'+pc(top[2])+'</div></div>'+
+   '<div><div class="k">Buts attendus</div><div class="v">'+fx(an.l1,2)+' – '+fx(an.l2,2)+'</div><div class="s">total '+fx(an.l1+an.l2,2)+'</div></div>'+
+   '<div><div class="k">Buts '+n1+'</div><div class="v">'+mode(an.p1)+'</div><div class="s">fourchette 80 % : '+r1[0]+' à '+r1[1]+'</div></div>'+
+   '<div><div class="k">Buts '+n2+'</div><div class="v">'+mode(an.p2)+'</div><div class="s">fourchette 80 % : '+r2[0]+' à '+r2[1]+'</div></div>'+
+   '<div><div class="k">Total de buts</div><div class="v">'+mode(an.tot)+'</div><div class="s">fourchette 80 % : '+rt[0]+' à '+rt[1]+'</div></div>'+
+  '</div></div>';
+
+  if(ko){
+    const k=ko;
+    h+='<div class="card"><h2>Qualification'+(k.two?' (aller-retour, sans règle du but à l\'extérieur)':' (match sec)')+'</h2><div class="grid2"><div>'+
+     row('Se qualifie : '+n1,k.q1)+row('Se qualifie : '+n2,k.q2)+
+     '</div><div>'+
+     row((k.two?'Devant après 180 min : ':'Gagne en 90 min : ')+n1,k.reg.w)+row('Égalité après '+(k.two?'180':'90')+' min',k.reg.e)+row((k.two?'Devant après 180 min : ':'Gagne en 90 min : ')+n2,k.reg.l)+
+     '</div></div><p class="note">Si égalité : prolongation simulée avec 1/3 des xG du match (retour pour un aller-retour), puis tirs au but à '+fx(k.pen*100,0)+' / '+fx(100-k.pen*100,0)+' (réglable). Qualifié après prolongation : '+n1+' '+pc(k.viaET1)+' · '+n2+' '+pc(k.viaET2)+'. Aux tirs au but : '+n1+' '+pc(k.viaPen1)+' · '+n2+' '+pc(k.viaPen2)+'.</p></div>';
+  }
+
+  // Marchés
+  const tot=an.tot;
+  let ouRows='';
+  [0.5,1.5,2.5,3.5,4.5,5.5].forEach(l=>{const o=over(tot,l);ouRows+='<tr><td>'+fx(l,1)+'</td><td>'+pc(o)+'</td><td>'+od(o)+'</td><td>'+pc(1-o)+'</td><td>'+od(1-o)+'</td></tr>'});
+  const dd=(a,b)=>{let s=0;for(const k in an.diff){if(k>=a&&k<=b)s+=an.diff[k]}return s};
+  h+='<div class="grid2">'+
+   '<div class="card"><h2>Résultat (1X2)</h2>'+row('Victoire '+n1,an.W)+row('Match nul',an.D)+row('Victoire '+n2,an.L)+
+     '<p class="note">Colonne grise = cote « juste » (1 ÷ probabilité).</p>'+
+     row('Double chance 1N',an.W+an.D)+row('Double chance N2',an.D+an.L)+row('Double chance 12',an.W+an.L)+
+     row('Remboursé si nul – '+n1,an.W/(1-an.D))+row('Remboursé si nul – '+n2,an.L/(1-an.D))+'</div>'+
+   '<div class="card"><h2>Total de buts</h2><div class="tbl"><table><tr><th>Ligne</th><th>Plus</th><th>cote</th><th>Moins</th><th>cote</th></tr>'+ouRows+'</table></div></div>'+
+   '<div class="card"><h2>Équipes qui marquent</h2>'+
+     row('Les deux marquent : oui',an.btts)+row('Les deux marquent : non',1-an.btts)+
+     row(n1+' marque 1+ but',1-an.p1[0])+row(n1+' marque 2+ buts',over(an.p1,1.5))+row(n1+' marque 3+ buts',over(an.p1,2.5))+
+     row(n2+' marque 1+ but',1-an.p2[0])+row(n2+' marque 2+ buts',over(an.p2,1.5))+row(n2+' marque 3+ buts',over(an.p2,2.5))+
+     row('Clean sheet '+n1,an.p2[0])+row('Clean sheet '+n2,an.p1[0])+'</div>'+
+   '<div class="card"><h2>Écart de buts</h2>'+
+     row(n1+' gagne par 3+',dd(3,99))+row(n1+' gagne par 2',dd(2,2))+row(n1+' gagne par 1',dd(1,1))+row('Nul',dd(0,0))+
+     row(n2+' gagne par 1',dd(-1,-1))+row(n2+' gagne par 2',dd(-2,-2))+row(n2+' gagne par 3+',dd(-99,-3))+'</div>'+
+   '<div class="card"><h2>Scores exacts les plus probables</h2>'+an.top.map(s=>row(s[0]+' – '+s[1],s[2])).join('')+'</div>'+
+   '<div class="card"><h2>Nombre total de buts</h2>'+[0,1,2,3,4,5].map(k=>row(k+' but'+(k>1?'s':''),tot[k]||0)).join('')+row('6 buts ou plus',over(tot,5.5))+'</div>'+
+  '</div>';
+
+  // Heatmap
+  let mx=0;for(let i=0;i<6;i++)for(let j=0;j<6;j++){const p=(an.p1[i]||0)*(an.p2[j]||0);if(p>mx)mx=p}
+  let hm='<tr><th></th>'+[0,1,2,3,4,5].map(j=>'<th>'+j+'</th>').join('')+'</tr>';
+  for(let i=0;i<6;i++){hm+='<tr><th>'+i+'</th>';for(let j=0;j<6;j++){const p=(an.p1[i]||0)*(an.p2[j]||0);hm+='<td style="background:rgba(61,220,132,'+(0.08+0.8*p/mx).toFixed(2)+');color:'+(p/mx>0.55?'#04210f':'inherit')+'">'+fx(p*100,1)+'</td>'}hm+='</tr>'}
+  h+='<div class="card"><h2>Grille des scores (%)</h2><p class="note" style="margin:0 0 6px">Lignes : buts de '+n1+' · colonnes : buts de '+n2+'</p><div class="tbl"><table class="heat">'+hm+'</table></div></div>';
+
+  // Stats
+  const st=g.st,a=st.a,b=st.b;
+  let sr='';
+  METRICS.forEach(m=>{const d=m.k==='red'||m.k==='goals'?2:1;sr+='<tr><td>'+m.label+'</td><td>'+fx(a[m.k],d)+'</td><td>'+fx(b[m.k],d)+'</td><td>'+fx(a[m.k]+b[m.k],d)+'</td></tr>'});
+  sr+='<tr><td>Possession</td><td>'+fx(st.pos,0)+' %</td><td>'+fx(100-st.pos,0)+' %</td><td></td></tr>';
+  h+='<div class="card"><h2>Stats attendues du match</h2><div class="tbl"><table><tr><th></th><th>'+n1+'</th><th>'+n2+'</th><th>Total</th></tr>'+sr+'</table></div>'+
+    '<p class="note">Tirs, corners, cartons : estimations dérivées de vos xG et de vos ratios (Réglages). Elles gagnent en précision si vous renseignez les stats détaillées des équipes dans votre base. La possession est une estimation simple basée sur l\'écart de xG.</p></div>';
+
+  h+='<div class="card"><h2>Plus / moins par statistique</h2><div class="chips" id="mchips">'+
+    METRICS.filter(m=>m.ou).map(m=>'<button data-m="'+m.k+'" class="'+(m.k===metric?'on':'')+'">'+m.label+'</button>').join('')+'</div><div id="ouBox"></div></div>';
+  $('#out').innerHTML=h;
+  renderOU();
+}
+
+function renderOU(){
+  if(!cur)return;
+  const g=cur.legs[legIdx],m=METRICS.find(x=>x.k===metric),a=g.st.a[m.k],b=g.st.b[m.k];
+  const d1=pmf(a,m.vf),d2=pmf(b,m.vf),dt=conv(d1,d2);
+  const blk=(title,mean,dist)=>{
+    const c=Math.floor(mean)+0.5,lines=[];
+    for(let l=c-2;l<=c+2;l++)if(l>0)lines.push(l);
+    if(!lines.length)lines.push(0.5);
+    return '<div><h2 style="font-size:14px;color:var(--mu)">'+title+' <span class="pill">moy. '+fx(mean,m.k==='red'?2:1)+'</span></h2><table><tr><th>Ligne</th><th>Plus</th><th>Moins</th></tr>'+
+      lines.map(l=>{const o=over(dist,l);return '<tr><td>'+fx(l,1)+'</td><td>'+pc(o)+' <span class="pill">'+od(o)+'</span></td><td>'+pc(1-o)+' <span class="pill">'+od(1-o)+'</span></td></tr>'}).join('')+'</table></div>';
+  };
+  $('#ouBox').innerHTML='<div class="grid2">'+blk(esc(cur.names[0]),a,d1)+blk(esc(cur.names[1]),b,d2)+blk('Total du match',a+b,dt)+'</div>'+
+   (m.vf>1?'<p class="note">Dispersion réaliste (loi binomiale négative) pour cette statistique ; les buts suivent une loi de Poisson.</p>':'');
+}
+
+/* ===================== INTERFACE ===================== */
+function goTab(t){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  ['calc','fix','base','set','res'].forEach(x=>$('#tab-'+x).hidden=(x!==t));
+  if(t==='fix')renderFixtures();
+  if(t==='set')buildSettings();
+  if(t==='base')renderTeams();
+}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)goTab(b.dataset.tab)});
+
+function buildComps(){
+  let h='';
+  COMPS_ORDER.forEach(g=>{
+    const cs=COMPS.filter(c=>c.group===g);if(!cs.length)return;
+    h+='<optgroup label="'+esc(g)+'">'+cs.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')+'</optgroup>';
+  });
+  $('#comp').innerHTML=h;$('#comp').value='E0';
+}
+function leagueOptions(sel,all){
+  return (all?'<option value="">Tous les championnats</option>':'')+LEAGUES.map(l=>'<option value="'+l.id+'">'+esc(l.name+(l.country!=='—'?' ('+l.country+')':''))+'</option>').join('');
+}
+function buildTeamSelects(){
+  const keep=[$('#t1').value,$('#t2').value];
+  let h='';
+  LEAGUES.forEach(l=>{
+    const ts=TEAMS.filter(t=>t.league===l.id).sort((x,y)=>x.name.localeCompare(y.name));
+    if(ts.length)h+='<optgroup label="'+esc(l.name)+'">'+ts.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('')+'</optgroup>';
+  });
+  $('#t1').innerHTML=h;$('#t2').innerHTML=h;
+  if(keep[0]&&teamById(keep[0]))$('#t1').value=keep[0];
+  if(keep[1]&&teamById(keep[1]))$('#t2').value=keep[1];
+  else if(TEAMS.length>1&&$('#t1').value===$('#t2').value){const o=[...$('#t2').options].find(x=>x.value!==$('#t1').value);if(o)$('#t2').value=o.value}
+}
+
+function setMode(m){
+  mode_=m;
+  $('#mDirect').classList.toggle('on',m==='direct');$('#mBase').classList.toggle('on',m==='base');
+  $('#boxDirect').hidden=(m!=='direct');$('#boxBase').hidden=(m!=='base');
+  if(m==='base')fillCtx();
+  compute();
+}
+$('#mDirect').onclick=()=>setMode('direct');
+$('#mBase').onclick=()=>setMode('base');
+['#comp','#fmt','#venue','#n1','#n2','#x1','#x2','#x1b','#x2b','#press','#ab1a','#ab1d','#ab2a','#ab2d'].forEach(s=>$(s).addEventListener('input',compute));
+['#t1','#t2'].forEach(s=>$(s).addEventListener('input',()=>{fillCtx();compute()}));
+$('#out').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.leg!==undefined){legIdx=+b.dataset.leg;render()}
+  if(b.dataset.m){metric=b.dataset.m;document.querySelectorAll('#mchips button').forEach(x=>x.classList.toggle('on',x.dataset.m===metric));renderOU()}
+});
+
+/* ---- Base d'équipes ---- */
+let editId=null;
+const ABSF=[['tAbsA','att'],['tAbsD','def']];
+const EXF=[['eShF','shF'],['eSotF','sotF'],['eCorF','corF'],['eCorA','corA'],['eFoul','foul'],['eYel','yel'],['eOff','off'],['ePos','pos']];
+function clearForm(){
+  editId=null;['#tName','#tXgf','#tXga'].forEach(s=>$(s).value='');EXF.forEach(x=>$('#'+x[0]).value='');ABSF.forEach(x=>$('#'+x[0]).value='');
+  $('#formTitle').textContent='Ajouter une équipe';$('#tSave').textContent='Ajouter';$('#tMsg').textContent='';
+}
+$('#tReset').onclick=clearForm;
+$('#tSave').onclick=()=>{
+  const name=$('#tName').value.trim(),xgf=num($('#tXgf').value),xga=num($('#tXga').value);
+  if(!name){$('#tMsg').textContent='Donnez un nom à l\'équipe.';return}
+  if(!(xgf>0)||!(xga>0)){$('#tMsg').textContent='Les xG pour et contre doivent être supérieurs à 0.';return}
+  const ex={};EXF.forEach(x=>{const v=num($('#'+x[0]).value);if(v>0)ex[x[1]]=v});
+  const abs={att:(num($('#tAbsA').value)||0)/100,def:(num($('#tAbsD').value)||0)/100};
+  const t={id:editId||('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),name,league:$('#tLeague').value,xgf,xga,ex};
+  if(abs.att>0||abs.def>0)t.abs=abs;
+  const prev=editId&&teamById(editId);if(prev&&prev.form){t.form=prev.form;t.formXgd=prev.formXgd}
+  const i=TEAMS.findIndex(x=>x.id===t.id);
+  if(i>=0)TEAMS[i]=t;else TEAMS.push(t);
+  saveT();clearForm();renderTeams();buildTeamSelects();compute();
+  $('#tMsg').textContent='Équipe enregistrée.';
+};
+let delArm=null;
+function renderTeams(){
+  const f=$('#fLeague').value;
+  const ts=TEAMS.filter(t=>!f||t.league===f).sort((a,b)=>a.league.localeCompare(b.league)||a.name.localeCompare(b.name));
+  $('#tCount').textContent=TEAMS.length+' au total';
+  if(!ts.length){$('#tTable').innerHTML='<tr><td class="empty">Aucune équipe pour l\'instant.</td></tr>';return}
+  $('#tTable').innerHTML='<tr><th>Équipe</th><th>xG +</th><th>xG −</th><th></th></tr>'+ts.map(t=>
+    '<tr><td>'+esc(t.name)+' <span class="pill">'+t.league+'</span>'+(Object.keys(t.ex||{}).length?' <span class="pill">+stats</span>':'')+'</td><td>'+fx(t.xgf,2)+'</td><td>'+fx(t.xga,2)+'</td>'+
+    '<td style="white-space:nowrap"><button class="b sec" data-edit="'+t.id+'">Modifier</button> <button class="b del" data-del="'+t.id+'">'+(delArm===t.id?'Confirmer ?':'Suppr.')+'</button></td></tr>').join('');
+}
+$('#fLeague').onchange=renderTeams;
+$('#tTable').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.edit){
+    const t=teamById(b.dataset.edit);if(!t)return;editId=t.id;
+    $('#tName').value=t.name;$('#tLeague').value=t.league;$('#tXgf').value=t.xgf;$('#tXga').value=t.xga;
+    EXF.forEach(x=>$('#'+x[0]).value=(t.ex&&t.ex[x[1]])||'');
+    ABSF.forEach(x=>$('#'+x[0]).value=(t.abs&&t.abs[x[1]]?Math.round(t.abs[x[1]]*1000)/10:''));
+    $('#formTitle').textContent='Modifier : '+t.name;$('#tSave').textContent='Enregistrer';
+    document.querySelector('#tab-base details').open=Object.keys(t.ex||{}).length>0||!!t.abs;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  if(b.dataset.del){
+    if(delArm===b.dataset.del){TEAMS=TEAMS.filter(t=>t.id!==delArm);delArm=null;saveT();renderTeams();buildTeamSelects();compute()}
+    else{delArm=b.dataset.del;renderTeams();setTimeout(()=>{delArm=null;renderTeams()},3500)}
+  }
+});
+$('#iGo').onclick=()=>{
+  const lg=$('#iLeague').value;let ok=0,bad=0;
+  $('#iText').value.split(/\r?\n/).forEach(line=>{
+    if(!line.trim())return;
+    const p=line.split(/[;\t]/).map(x=>x.trim());
+    const name=p[0],xgf=num(p[1]),xga=num(p[2]);
+    if(!name||!(xgf>0)||!(xga>0)){bad++;return}
+    const keys=['shF','sotF','corF','corA','foul','yel','off','pos'],ex={};
+    keys.forEach((k,i)=>{const v=num(p[3+i]);if(v>0)ex[k]=v});
+    const old=TEAMS.find(t=>t.league===lg&&t.name.toLowerCase()===name.toLowerCase());
+    const t={id:old?old.id:('t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),name,league:lg,xgf,xga,ex};
+    if(old)TEAMS[TEAMS.indexOf(old)]=t;else TEAMS.push(t);
+    ok++;
+  });
+  saveT();renderTeams();buildTeamSelects();compute();
+  $('#iMsg').textContent=ok+' équipe(s) importée(s)'+(bad?' · '+bad+' ligne(s) ignorée(s) (nom ou xG manquant)':'')+'.';
+  if(ok)$('#iText').value='';
+};
+$('#bkGen').onclick=()=>{$('#bk').value=JSON.stringify({v:1,settings:S,teams:TEAMS});$('#bkMsg').textContent='Sauvegarde générée.'};
+$('#bkCopy').onclick=async()=>{
+  if(!$('#bk').value)$('#bkGen').click();
+  try{await navigator.clipboard.writeText($('#bk').value);$('#bkMsg').textContent='Copié.'}
+  catch(e){$('#bk').select();$('#bkMsg').textContent='Texte sélectionné : copiez-le avec le menu de votre téléphone ou Ctrl+C.'}
+};
+$('#bkRestore').onclick=()=>{
+  try{
+    const o=JSON.parse($('#bk').value);
+    if(!o||!Array.isArray(o.teams))throw 0;
+    TEAMS=o.teams.filter(t=>t&&t.name&&t.xgf>0&&t.xga>0).map(t=>({id:t.id||('t'+Math.random().toString(36).slice(2,9)),name:String(t.name),league:t.league||'OTH',xgf:+t.xgf,xga:+t.xga,ex:t.ex||{}}));
+    if(o.settings){Object.keys(o.settings).forEach(k=>{if(k==='avg'||k==='str')Object.assign(S[k],o.settings[k]);else S[k]=o.settings[k]});saveS()}
+    saveT();renderTeams();buildTeamSelects();compute();$('#bkMsg').textContent='Restauré : '+TEAMS.length+' équipe(s).';
+  }catch(e){$('#bkMsg').textContent='Texte de sauvegarde invalide.'}
+};
+
+/* ---- Matchs à venir (import de la base automatique) ---- */
+let FIX=load('xgcalc.fixtures.v1',{gen:'',list:[]});
+if(!FIX||!Array.isArray(FIX.list))FIX={gen:'',list:[]};
+function fxCalc(f){
+  const a=teamById(f.home),b=teamById(f.away);if(!a||!b)return null;
+  const comp=COMPS.find(c=>c.id===f.comp)||COMPS.find(c=>c.name.toLowerCase()===String(f.compName||'').toLowerCase())||COMPS[0];
+  const lam=lambdas(a,b,'1',comp);
+  const dp=((f.pressure==null?0.15:f.pressure)-0.15)/0.85;
+  const aa=(a.abs&&a.abs.att)||0,ad=(a.abs&&a.abs.def)||0,ba=(b.abs&&b.abs.att)||0,bd=(b.abs&&b.abs.def)||0;
+  const l1=lam.l1*(1-aa)*(1+bd)*(1-S.pg*dp),l2=lam.l2*(1-ba)*(1+ad)*(1-S.pg*dp);
+  const an=analyze(l1,l2),ms=matchStats(a,b,l1,l2,lam.m1,lam.m2);
+  const yel=(ms.a.yellow+ms.b.yellow)*(1+S.pc*dp);
+  return {a,b,l1,l2,an,ms,yel,over25:over(an.tot,2.5),est:(a.est||b.est)};
+}
+/* Pari conseillé + scores probables (calculés par Python si dispo, sinon ici) */
+function scoresCond(an){
+  const k=an.W>=an.D&&an.W>=an.L?'W':(an.L>=an.D?'L':'D');
+  const ok=k==='W'?(i,j)=>i>j:k==='L'?(i,j)=>i<j:(i,j)=>i===j;
+  return an.top.filter(x=>ok(x[0],x[1])).slice(0,3).map(x=>[x[0],x[1],x[2]]);
+}
+function jsPick(c){
+  const an=c.an,M=[['Victoire domicile',an.W],['Match nul',an.D],['Victoire extérieur',an.L],['Double chance 1N',an.W+an.D],['Double chance N2',an.D+an.L],['Double chance 12',an.W+an.L],
+   ['Les deux équipes marquent',an.btts],['Une équipe ne marque pas',1-an.btts],['Domicile marque au moins 1 but',1-an.p1[0]],['Extérieur marque au moins 1 but',1-an.p2[0]]];
+  [0.5,1.5,2.5,3.5,4.5].forEach(g=>{const o=over(an.tot,g);M.push(['Plus de '+String(g).replace('.',',')+' buts',o],['Moins de '+String(g).replace('.',',')+' buts',1-o])});
+  const ok=M.filter(m=>m[1]>=0.55&&m[1]<=0.90).sort((x,y)=>y[1]-x[1]);
+  const best=M.filter(m=>m[1]<=0.90).sort((x,y)=>y[1]-x[1])[0];
+  return {pari:ok.length?{label:ok[0][0],p:ok[0][1],raison:'estimation de base, sans les points forts'}:null,meilleur:{label:best[0],p:best[1]}};
+}
+function pickHtml(f,c){
+  const p=f.pick||jsPick(c);let h='';
+  const sc=(p&&p.scores&&p.scores.length)?p.scores:scoresCond(c.an);
+  if(p){
+    h+=p.pari?'<div class="pari">🎯 Pari conseillé : <b>'+esc(p.pari.label)+'</b> — probabilité modèle '+pc(p.pari.p)+(p.pari.raison?' · '+esc(p.pari.raison):'')+'</div>'
+      :'<div class="pari no">Aucun pari assez probable (55 % minimum) sur ce match : mieux vaut passer. Option la moins risquée : <b>'+esc(p.meilleur.label)+'</b> ('+pc(p.meilleur.p)+')</div>';
+    if(p.prof&&(p.prof[0]||p.prof[1]))h+='<small>Points forts — '+esc(c.a.name)+' : '+esc(p.prof[0]||'dans la moyenne')+' · '+esc(c.b.name)+' : '+esc(p.prof[1]||'dans la moyenne')+'</small><br>';
+  }
+  h+='<small>Scores les plus probables (si '+(c.an.W>=c.an.D&&c.an.W>=c.an.L?'victoire domicile':c.an.L>=c.an.D?'victoire extérieur':'match nul')+') :</small> '+sc.map(x=>'<span class="sp">'+x[0]+'-'+x[1]+' · '+pc(x[2])+'</span>').join('')+'<br>';
+  return h;
+}
+function passe(f){const n=new Date(),t=n.toISOString().slice(0,10),nm=n.getUTCHours()*60+n.getUTCMinutes();
+  if(f.date<t)return true;if(f.date>t)return false;const m=/^(\d\d):(\d\d)/.exec(f.time||'');return m?(+m[1]*60+ +m[2]+120<nm):false}
+function renderFixtures(){
+  $('#fxGen').textContent=FIX.gen?('base du '+FIX.gen):'';
+  $('#fxSrc').textContent=FIX.src==='db'?'Source : votre base importée (Python).':'Source : données intégrées au '+SNAP.gen+' (xG estimés à partir des tirs sur 5 saisons, source football-data.co.uk, matchs récents pondérés). Heures en UTC.';
+  if(!FIX.list.length){$('#fxList').innerHTML='<div class="empty">Aucun match importé pour l\'instant.</div>';return}
+  const sc=$('#fxComp'),sd=$('#fxDay');
+  if(!sc.dataset.gen||sc.dataset.gen!==FIX.gen+FIX.src){
+    const up=FIX.list.filter(f=>!passe(f)),cs=[...new Set(up.map(f=>f.compName))],ds=[...new Set(up.map(f=>f.date))];
+    sc.innerHTML='<option value="">Toutes</option>'+cs.map(c=>'<option>'+esc(c)+'</option>').join('');
+    sd.innerHTML='<option value="">Tous</option>'+ds.map(d=>'<option>'+esc(d)+'</option>').join('');
+    sc.dataset.gen=FIX.gen+FIX.src;
+  }
+  const fc=sc.value,fd=sd.value,q=$('#fxQ').value.trim().toLowerCase();
+  let h='',day='',n=0;
+  FIX.list.forEach((f,i)=>{
+    if(passe(f))return;
+    const a=teamById(f.home),b=teamById(f.away);if(!a||!b)return;
+    if(fc&&f.compName!==fc)return;if(fd&&f.date!==fd)return;
+    if(q&&!(a.name+' '+b.name).toLowerCase().includes(q))return;
+    n++;
+    if(f.date!==day){day=f.date;h+='<h2 style="margin-top:12px;font-size:14px;color:var(--mu)">'+esc(f.date)+'</h2>'}
+    const c=fxCalc(f);
+    const best=c.an.top[0];
+    h+='<div class="fx"><div class="fxh"><div><b>'+esc(a.name)+' – '+esc(b.name)+'</b><small>'+esc((f.time?f.time+' · ':'')+f.compName+(f.round?' · '+f.round:''))+'</small></div><button class="b" data-fx="'+i+'">Détails</button></div>'+
+    '<div class="chips"><span>xG <b>'+fx(c.l1,2)+' – '+fx(c.l2,2)+'</b></span>'+
+    '<span>1 <b>'+pc(c.an.W)+'</b></span><span>N <b>'+pc(c.an.D)+'</b></span><span>2 <b>'+pc(c.an.L)+'</b></span>'+
+    '<span>+2,5 buts <b>'+pc(c.over25)+'</b></span><span>Les 2 marquent <b>'+pc(c.an.btts)+'</b></span>'+
+    '<span>Tirs cadrés <b>'+fx(c.ms.a.sot,1)+' – '+fx(c.ms.b.sot,1)+'</b></span>'+
+    '<span>Corners <b>'+fx(c.ms.a.corners+c.ms.b.corners,1)+'</b></span><span>Jaunes <b>'+fx(c.yel,1)+'</b></span></div>'+
+    pickHtml(f,c)+'<small>Pression '+Math.round((f.pressure||0)*100)+' %'+(f.why?' ('+esc(f.why)+')':'')+(c.est?' · force estimée via les points':'')+'</small></div>';
+  });
+  $('#fxList').innerHTML=h||'<div class="empty">Aucun match pour ce filtre.</div>';
+}
+['#fxComp','#fxDay'].forEach(s=>$(s).addEventListener('change',renderFixtures));
+$('#fxQ').addEventListener('input',renderFixtures);
+$('#fxList').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.dataset.fx===undefined)return;
+  const f=FIX.list[+b.dataset.fx];if(!f)return;
+  const cc=COMPS.find(c=>c.id===f.comp)||COMPS.find(c=>c.name.toLowerCase()===String(f.compName||'').toLowerCase());
+  if(cc)$('#comp').value=cc.id;
+  $('#fmt').value=['lg','ko1','ko2'].includes(f.fmt)?f.fmt:'lg';
+  $('#venue').value='1';
+  setMode('base');
+  $('#t1').value=f.home;$('#t2').value=f.away;fillCtx();
+  if(f.pressure!=null)$('#press').value=Math.round(f.pressure*100);
+  goTab('calc');compute();window.scrollTo({top:0,behavior:'smooth'});
+});
+$('#fxGo').onclick=()=>{
+  try{
+    const o=JSON.parse($('#fxText').value);
+    if(!o||!Array.isArray(o.teams))throw 0;
+    const keep=TEAMS.filter(t=>!/^(db|sn)/.test(String(t.id)));
+    const add=o.teams.filter(t=>t&&t.name&&t.xgf>0&&t.xga>0).map(t=>({id:String(t.id),name:String(t.name),league:t.league||'OTH',xgf:+t.xgf,xga:+t.xga,ex:t.ex||{},
+      form:t.form||'',formXgd:t.formXgd==null?null:+t.formXgd,abs:t.abs||{att:0,def:0},absents:t.absents||''}));
+    TEAMS=keep.concat(add);saveT();
+    const ids=new Set(TEAMS.map(t=>t.id));
+    FIX={src:'db',gen:o.generated||'',list:(o.fixtures||[]).filter(f=>ids.has(f.home)&&ids.has(f.away))};
+    save('xgcalc.fixtures.v1',FIX);
+    buildTeamSelects();renderTeams();renderFixtures();compute();
+    $('#fxMsg').textContent=add.length+' équipes et '+FIX.list.length+' matchs à venir importés.';
+    $('#fxText').value='';
+  }catch(e){$('#fxMsg').textContent='Texte invalide : collez tout le contenu du fichier app_base.json.'}
+};
+
+/* ---- Réglages ---- */
+function buildSettings(){
+  $('#setGrid').innerHTML=SET_FIELDS.map(f=>'<div><label>'+f[1]+'</label><input type="number" step="'+f[2]+'" data-k="'+f[0]+'" value="'+S[f[0]]+'"></div>').join('');
+  $('#lgTable').innerHTML='<tr><th>Championnat</th><th>Moyenne xG</th><th>Force</th><th>Auto (base)</th></tr>'+LEAGUES.map(l=>{
+    const n=TEAMS.filter(t=>t.league===l.id&&t.xgf>0).length;
+    return '<tr><td>'+esc(l.name)+'</td><td><input type="number" step="0.01" data-avg="'+l.id+'" value="'+S.avg[l.id]+'"></td><td><input type="number" step="0.01" data-str="'+l.id+'" value="'+S.str[l.id]+'"></td><td>'+(n>=8?fx(lAvg(l.id),2):'<span class="note">'+n+'/8</span>')+'</td></tr>';
+  }).join('');
+  $('#euroAvg').value=S.euroAvg;
+}
+$('#tab-set').addEventListener('input',e=>{
+  const t=e.target,v=num(t.value);if(!(v>=0))return;
+  if(t.dataset.k)S[t.dataset.k]=v;
+  else if(t.dataset.avg)S.avg[t.dataset.avg]=v;
+  else if(t.dataset.str)S.str[t.dataset.str]=v;
+  else if(t.id==='euroAvg')S.euroAvg=v;
+  saveS();compute();
+});
+
+function loadSnap(force){
+  if(FIX.src==='db'&&!force)return;
+  const k='xgcalc.snap.v1';let cur=null;try{cur=localStorage.getItem(k)}catch(e){}
+  if(!force&&cur===SNAP.gen&&FIX.src==='snap'&&FIX.list.length)return;
+  TEAMS=TEAMS.filter(t=>!/^(db|sn)/.test(String(t.id))).concat(SNAP.teams.map(t=>Object.assign({},t)));
+  saveT();FIX={src:'snap',gen:SNAP.gen,list:SNAP.fixtures};save('xgcalc.fixtures.v1',FIX);
+  try{localStorage.setItem(k,SNAP.gen)}catch(e){}
+}
+$('#snapReset').onclick=()=>{loadSnap(true);buildTeamSelects();renderTeams();renderFixtures();compute();$('#fxMsg').textContent='Données intégrées rechargées.'};
+/* ---- Démarrage ---- */
+loadSnap();
+buildComps();
+$('#tLeague').innerHTML=leagueOptions();
+$('#iLeague').innerHTML=leagueOptions();
+$('#fLeague').innerHTML=leagueOptions(null,true);
+buildTeamSelects();
+compute();
+renderFixtures();
+/* Version hébergée : charge data.json (mis à jour chaque jour par GitHub Actions) */
+(async function(){try{
+  const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const t=await r.text();JSON.parse(t);
+  $('#fxText').value=t;$('#fxGo').onclick();$('#fxMsg').textContent='';
+}catch(e){}})();
+/* Résultats : lecture de suivi.json */
+let SUIVI=null;
+function renderRes(){
+  if(!SUIVI)return;
+  const a=SUIVI.agregat,t=x=>x.n?'<b>'+x.pct+' %</b> ('+x.ok+'/'+x.n+')':'—';
+  $('#rsGen').textContent=SUIVI.generated;
+  $('#rsAgr').innerHTML='<table><tr><td>Paris conseillés réussis ('+a.jours+' derniers jours)</td><td>'+t(a.pari_conseille)+'</td></tr><tr><td>Bon résultat 1/N/2</td><td>'+t(a.issue_1x2)+'</td></tr><tr><td>Score exact (1er choix)</td><td>'+t(a.score_exact)+'</td></tr><tr><td>Score exact dans les 3 propositions</td><td>'+t(a.score_dans_top3)+'</td></tr></table><p class="note">Le « pari conseillé » est choisi parmi les marchés probables (55 % minimum) en favorisant ceux qui collent aux points forts des deux équipes. Le 1/N/2 et le score exact restent par nature difficiles : ne comptez pas dessus à 80 %.</p>';
+  const q=$('#rsQ').value.trim().toLowerCase(),f=$('#rsF').value;let h='',day='';
+  SUIVI.matchs.forEach(m=>{
+    if(q&&!(m.home+' '+m.away).toLowerCase().includes(q))return;
+    if(f==='c'&&!m.conseille)return;if(f==='x'&&m.ok!==false)return;
+    if(m.date!==day){day=m.date;h+='<h2 style="margin-top:12px;font-size:14px;color:var(--mu)">'+esc(m.date)+'</h2>'}
+    const S2=m.stats,v=(x,i)=>x[i]==null?'–':x[i];
+    h+='<div class="rs"><small>'+esc(m.comp)+'</small><div><b>'+esc(m.home)+'</b> <span class="sc">'+m.gh+' - '+m.ga+'</span> <b>'+esc(m.away)+'</b></div>'+
+     '<small>Tirs '+v(S2.tirs,0)+'-'+v(S2.tirs,1)+' · Cadrés '+v(S2.cadres,0)+'-'+v(S2.cadres,1)+' · Corners '+v(S2.corners,0)+'-'+v(S2.corners,1)+' · Jaunes '+v(S2.jaunes,0)+'-'+v(S2.jaunes,1)+' · Fautes '+v(S2.fautes,0)+'-'+v(S2.fautes,1)+'</small><br>'+
+     '<small>'+(m.conseille?'Pari conseillé':'Option prudente')+' : '+esc(m.pari)+' ('+pc(m.p)+') → '+(m.ok===true?'<span class="ok">✓ gagné</span>':m.ok===false?'<span class="ko">✗ perdu</span>':'non vérifiable')+
+     ' · Score prévu '+(m.prevu?m.prevu[0]+'-'+m.prevu[1]:'–')+(m.score_ok?' <span class="ok">✓</span>':'')+(m.retro?' · recalculé a posteriori':'')+'</small></div>';
+  });
+  $('#rsList').innerHTML=h||'<div class="empty">Aucun match.</div>';
+}
+['#rsQ','#rsF'].forEach(x=>$(x).addEventListener('input',renderRes));
+(async function(){try{const r=await fetch('suivi.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;SUIVI=await r.json();renderRes()}catch(e){}})();
+/* Fiabilité : lecture de backtest.json (version hébergée) */
+(async function(){try{
+  const r=await fetch('backtest.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const b=await r.json();
+  if(!b||!b.matchs_testes)return;
+  const gain=(1-b.logloss_modele/b.logloss_reference)*100;
+  $('#btGen').textContent=b.genere;
+  $('#btBody').innerHTML='<p class="note" style="margin-top:0">Test sur '+b.matchs_testes+' matchs des 2 dernières saisons, sans jamais utiliser le futur.</p>'+
+   '<table><tr><td>Bon pronostic 1/N/2</td><td><b>'+pc(b.part_bon_pronostic)+'</b></td></tr>'+
+   '<tr><td>Erreur du modèle / de la simple fréquence</td><td><b>'+fx(b.logloss_modele,3)+'</b> / '+fx(b.logloss_reference,3)+' ('+(gain>=0?'−':'+')+fx(Math.abs(gain),1)+' %)</td></tr>'+
+   '<tr><td>Buts par match : prévus / réels</td><td><b>'+fx(b.buts_prevus_par_match,2)+'</b> / '+fx(b.buts_reels_par_match,2)+'</td></tr>'+
+   '<tr><td>Avantage du domicile conseillé</td><td><b>'+fx(b.meilleur_h,2)+'</b> (actuel '+fx(S.h,2)+')</td></tr>'+
+   '<tr><td>Échelle de buts conseillée</td><td><b>×'+fx(b.echelle_suggeree,2)+'</b></td></tr></table>'+
+   '<table style="margin-top:8px"><tr><th>Victoire domicile prévue</th><th>Matchs</th><th>Prévu</th><th>Réel</th></tr>'+
+   (b.etalonnage||[]).map(e=>'<tr><td>'+e.tranche+'</td><td>'+e.matchs+'</td><td>'+pc(e.prevu)+'</td><td>'+pc(e.reel)+'</td></tr>').join('')+'</table>'+
+   '<p class="note">Plus « prévu » et « réel » sont proches, plus les pourcentages sont fiables. Ces conseils sont à reporter à la main dans Réglages.</p>';
+  $('#btCard').hidden=false;
+}catch(e){}})();
+</script>
+</body>
+</html>
