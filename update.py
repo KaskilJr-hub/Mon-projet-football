@@ -75,14 +75,17 @@ def jour(s):
         try: return dt.datetime.strptime(s.strip(), f).date()
         except: pass
 
-def forme(lst):
-    """moyennes sur les 5 derniers matchs (forme du moment)."""
-    l = sorted(lst, key=lambda x: x[0])[-5:]
+def forme(lst, ref=None):
+    """moyennes sur les 5 derniers matchs (forme du moment) + date du dernier match et nombre de matchs sur 14 jours."""
+    tous = sorted(lst, key=lambda x: x[0])
+    l = tous[-5:]
     if len(l) < 3: return {}
     def m(i):
         v = [x[i] for x in l if x[i] is not None]
         return round(sum(v)/len(v), 2) if len(v) >= 3 else None
-    return {k: v for k, v in (("xgf", m(1)), ("xga", m(2)), ("corF", m(3)), ("sotF", m(4)), ("foul", m(5)), ("yel", m(6))) if v is not None}
+    cal = {"dern": tous[-1][0].isoformat(), "n14": sum(1 for x in tous if ref and (ref - x[0]).days <= 14)}
+    r = {k: v for k, v in (("xgf", m(1)), ("xga", m(2)), ("corF", m(3)), ("sotF", m(4)), ("foul", m(5)), ("yel", m(6))) if v is not None}
+    r.update(cal); return r
 
 def forces(matchs, ref):
     today = ref
@@ -110,7 +113,7 @@ def forces(matchs, ref):
         if (today-last[(lg, eq)]).days > 200: continue
         equipes.append(dict(lg=lg, nom=eq, w=g["w"], xgf=g["xgf"]/g["w"], xga=g["xga"]/g["w"],
             ex={k2: round(g[k1]/g[k1+"_w"], 2) for k1, k2 in (("tirs","shF"),("cad","sotF"),("cor","corF"),("fau","foul"),("jau","yel")) if g.get(k1+"_w")},
-            rec=forme(rec[(lg, eq)])))
+            rec=forme(rec[(lg, eq)], today)))
     for lg in TOUS:
         ts = [t for t in equipes if t["lg"] == lg]
         if not ts: continue
@@ -122,20 +125,70 @@ def forces(matchs, ref):
 
 FENETRE = 21   # jours de matchs passés évalués dans l'onglet Résultats
 
-def pronostiquer(t1, t2, ligue, moy):
+def fatigue(t, date):
+    """(jours de repos, coefficient d'attaque, coefficient de défense). Seuls les matchs de championnat sont connus."""
+    r = t.get("rec") or {}
+    if not r.get("dern") or not date: return None, 1.0, 1.0
+    jours = (date - dt.date.fromisoformat(r["dern"])).days
+    att = 1.0; de = 1.0
+    if jours <= 3: att, de = 0.95, 1.04
+    elif jours == 4: att, de = 0.98, 1.02
+    if (r.get("n14") or 0) >= 4: att *= 0.97; de *= 1.02
+    return jours, att, de
+
+HIST = {}   # (ligue, {équipe A, équipe B}) -> liste de matchs directs (rempli dans main)
+
+def indexer_h2h(matchs):
+    HIST.clear()
+    for m in matchs: HIST.setdefault((m[0], frozenset((m[2], m[3]))), []).append(m)
+
+def h2h(t1, t2, date):
+    """Confrontations directes passées (même championnat, avant `date`, 6 maximum)."""
+    lg = t1.get("lg") or t1.get("league"); n1 = t1.get("nom") or t1.get("name"); n2 = t2.get("nom") or t2.get("name")
+    if not lg or not n1 or not n2 or (t2.get("lg") or t2.get("league")) != lg: return None
+    l = sorted([m for m in HIST.get((lg, frozenset((n1, n2))), []) if date is None or m[1] < date], key=lambda m: m[1])[-6:]
+    if not l: return None
+    g1 = g2 = v1 = v2 = nul = 0; cor = []; jau = []; det = []
+    for _, d, h, a, gh, ga, r in l:
+        x, y = (gh, ga) if h == n1 else (ga, gh)
+        g1 += x; g2 += y
+        if x > y: v1 += 1
+        elif x < y: v2 += 1
+        else: nul += 1
+        c = [fl(r.get("HC")), fl(r.get("AC"))]; y_ = [fl(r.get("HY")), fl(r.get("AY"))]
+        if None not in c: cor.append(sum(c))
+        if None not in y_: jau.append(sum(y_))
+        det.append("%s %d-%d %s" % (h, gh, ga, a))
+    n = len(l)
+    return dict(n=n, v1=v1, nul=nul, v2=v2, g1=g1/n, g2=g2/n, cor=(sum(cor)/len(cor) if len(cor) >= 2 else None),
+                jau=(sum(jau)/len(jau) if len(jau) >= 2 else None), det=det[-3:][::-1])
+
+def pronostiquer(t1, t2, ligue, moy, date=None):
     """Mélange 75 % saison pondérée + 25 % forme des 5 derniers matchs."""
     def eff(t, k, ex=False):
         v = (t.get("ex") or {}).get(k) if ex else t.get(k)
         r = (t.get("rec") or {}).get(k)
         return v if r is None or v is None else 0.75*v + 0.25*r
     ma = sum(t["xga"] for t in ligue)/len(ligue)
-    l1 = eff(t1, "xgf")*eff(t2, "xga")/ma*1.10; l2 = eff(t2, "xgf")*eff(t1, "xga")/ma*0.90
+    j1, a1, d1 = fatigue(t1, date); j2, a2, d2 = fatigue(t2, date)
+    l1 = eff(t1, "xgf")*eff(t2, "xga")/ma*1.10*a1*d2; l2 = eff(t2, "xgf")*eff(t1, "xga")/ma*0.90*a2*d1
+    H = h2h(t1, t2, date); w = 0.0
+    if H:   # les confrontations directes pèsent peu (maximum ~25 %), plus elles sont nombreuses
+        w = 0.5 * H["n"] / (H["n"] + 6)
+        l1 *= min(1.12, max(0.88, 1 + w * (H["g1"] / max(l1, 0.3) - 1)))
+        l2 *= min(1.12, max(0.88, 1 + w * (H["g2"] / max(l2, 0.3) - 1)))
     def tot(k):
         a, b = eff(t1, k, True), eff(t2, k, True)
-        return (a + b) if a and b else None
+        v = (a + b) if a and b else None
+        if v and H and w:
+            ref = {"corF": H["cor"], "yel": H["jau"]}.get(k)
+            if ref: v = (1 - w) * v + w * ref
+        return v
     forts = pronos.profil_brut(t1, ligue)[:2] + pronos.profil_brut(t2, ligue)[:2]
     p = pronos.predire(l1, l2, tot("corF"), tot("yel"), tot("sotF"), tot("foul"), forts=forts)
     p["prof"] = [pronos.profil(t1, ligue), pronos.profil(t2, ligue)]
+    if H: p["h2h"] = dict(n=H["n"], v1=H["v1"], nul=H["nul"], v2=H["v2"], buts=[round(H["g1"], 1), round(H["g2"], 1)], det=H["det"])
+    if j1 is not None and j2 is not None: p["repos"] = [j1, j2]; p["fatigue"] = [a1 < 1 or d1 > 1, a2 < 1 or d2 > 1]
     return p
 
 def suivi_calcul(matchs, today, predictions):
@@ -152,7 +205,7 @@ def suivi_calcul(matchs, today, predictions):
             t1, t2 = par.get((lg, h)), par.get((lg, a))
             if not (t1 and t2): continue
             ligue = [t for t in eq0 if t["lg"] == lg]
-            p = pronostiquer(t1, t2, ligue, 0); p["retro"] = True
+            p = pronostiquer(t1, t2, ligue, 0, d); p["retro"] = True
         ch, ca = fl(r.get("HC")), fl(r.get("AC")); yh, ya = fl(r.get("HY")), fl(r.get("AY"))
         sh, sa = fl(r.get("HST")), fl(r.get("AST"))
         pari = p.get("pari") or p.get("meilleur")
@@ -200,6 +253,7 @@ def main():
             if not (d and h and a) or gh is None or ga is None or d < limite or d > today: continue
             matchs.append((lg, d, h, a, gh, ga, {}))
     if not matchs: sys.exit("Aucune donnée téléchargée.")
+    indexer_h2h(matchs)
     equipes = forces(matchs, today)
     equipes.sort(key=lambda t: (t["lg"], t["nom"]))
     ids = {}; teams = []
@@ -265,7 +319,7 @@ def main():
             ligue = lig_de.get(t1["league"]) or lig_de.get(t2["league"])
             if not ligue or t1["league"] == "OTH" or t2["league"] == "OTH": continue
         else: ligue = lig_de[lg]
-        f["pick"] = pronostiquer(t1, t2, ligue, 0)
+        f["pick"] = pronostiquer(t1, t2, ligue, 0, dt.date.fromisoformat(f["date"]))
         cle = "%s|%s|%s" % (f["date"], nom_de[f["home"]], nom_de[f["away"]])
         if cle not in predictions: predictions[cle] = dict(f["pick"], fige=today.isoformat())
     predictions = {k: v for k, v in predictions.items() if k[:10] >= (today - dt.timedelta(days=60)).isoformat()}
