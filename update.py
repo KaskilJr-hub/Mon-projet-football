@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Met à jour data.json : forces d'équipes (5 saisons, football-data.co.uk) + matchs à venir.
 Bibliothèque standard uniquement. Lancé chaque jour par GitHub Actions."""
-import pronos, csv, io, json, os, re, sys, difflib, unicodedata, datetime as dt, urllib.request, collections
+import pronos, analyse, csv, io, json, os, re, sys, difflib, unicodedata, datetime as dt, urllib.request, collections
 
 LIGUES = {"E0":"ENG","SP1":"ESP","I1":"ITA","D1":"GER","F1":"FRA","P1":"POR","N1":"NED","B1":"BEL","T1":"TUR","SC0":"SCO",
           # deuxièmes divisions et Grèce (même format que les championnats principaux)
@@ -311,6 +311,7 @@ def main():
     for tm in teams: lig_de.setdefault(tm["league"], []).append(tm)
     try: predictions = json.load(open("predictions.json", encoding="utf-8"))
     except Exception: predictions = {}
+    tables = {}
     for f in fixtures:
         t1, t2 = par_id.get(f["home"]), par_id.get(f["away"])
         if not (t1 and t2): continue
@@ -320,6 +321,16 @@ def main():
             if not ligue or t1["league"] == "OTH" or t2["league"] == "OTH": continue
         else: ligue = lig_de[lg]
         f["pick"] = pronostiquer(t1, t2, ligue, 0, dt.date.fromisoformat(f["date"]))
+        if t1["league"] == t2["league"]:
+            lgx = t1["league"]
+            if lgx not in tables: tables[lgx] = analyse.tableau(matchs, lgx, today)
+            try:
+                an, fort = analyse.analyser(lgx, tables[lgx], lig_de[lgx], t1, t2, today)
+            except Exception as e:
+                print("  analyse impossible:", e); an, fort = None, False
+            if an:
+                f["analyse"] = an
+                if fort: f["pressure"] = max(f.get("pressure", 0.15), 0.35); f["why"] = f.get("why") or "enjeu fort"
         cle = "%s|%s|%s" % (f["date"], nom_de[f["home"]], nom_de[f["away"]])
         if cle not in predictions: predictions[cle] = dict(f["pick"], fige=today.isoformat())
     predictions = {k: v for k, v in predictions.items() if k[:10] >= (today - dt.timedelta(days=60)).isoformat()}
