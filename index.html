@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calculateur xG – buts et stats de match</title>
+<title>Pronos Foot</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pronos Foot">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="robots" content="index">
+
 <meta name="claude:search" content="Calculateur de football qui transforme les xG (expected goals) de deux équipes en probabilités de score, de buts, de tirs cadrés, de corners, de cartons et d'autres stats de match. Contient les grands championnats européens, leurs coupes, la Ligue des champions et une base d'équipes éditable. Prend en compte les blessés et la pression du match, et affiche les matchs à venir importés depuis une base automatique. Interface sombre, utilisable sur téléphone.">
 <style>
 :root{--bg:#0b1410;--card:#12201a;--card2:#183024;--tx:#e8f1ec;--mu:#8aa397;--ac:#3ddc84;--ac2:#ffd166;--bad:#ff6b6b;--bd:#244434}
@@ -14,6 +22,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-app
 .pari{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.12);border:1px solid var(--ac);font-size:13px}.pari.no{background:rgba(148,163,184,.1);border-color:var(--bd)}.pari b{color:var(--ac)}.sp{display:inline-block;padding:2px 8px;margin:2px 4px 2px 0;border-radius:99px;background:var(--bd);font-size:12px}.ok{color:var(--ac);font-weight:700}.ko{color:var(--bad);font-weight:700}.rs{border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0}.rs .sc{font-size:20px;font-weight:700}
 .fxw{display:block}.fxa{margin-top:10px;padding:9px 11px;border:1px solid var(--bd);border-radius:10px;background:var(--card2);font-size:12.5px;line-height:1.45}.fxa h4{margin:0 0 4px;font-size:12px;color:var(--mu);text-transform:uppercase;letter-spacing:.03em}.fxa .eq{margin-top:8px;padding-top:6px;border-top:1px dashed var(--bd)}.fxa ul{margin:2px 0 0;padding-left:16px}.fxa .pl{color:var(--ac)}.fxa .mi{color:var(--bad)}.fxa .fm span{display:inline-block;width:16px;text-align:center;border-radius:4px;margin-right:2px;font-size:11px;color:#04210f}.fxa .fm .V{background:var(--ac)}.fxa .fm .N{background:var(--ac2)}.fxa .fm .D{background:var(--bad)}
 @media(min-width:760px){.fxw{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}.fxa{margin-top:0}}
+.client #tabs button[data-tab=calc],.client #tabs button[data-tab=base],.client #tabs button[data-tab=set],.client #impCard,.client button[data-fx]{display:none!important}
 </style>
 </head>
 <body>
@@ -157,7 +166,7 @@ input[type=range]{padding:0;height:34px}
       </div>
       <div id="fxList"></div>
     </div>
-    <div class="card">
+    <div class="card" id="impCard">
       <h2>Importer la base automatique</h2>
       <p class="note" style="margin-top:0">Le programme Python (dossier <b>xg_data</b>) met à jour votre base chaque jour et écrit le fichier <b>export/app_base.json</b>. Ouvrez ce fichier, copiez tout son texte, collez-le ci-dessous puis touchez « Importer ». Les équipes de la base automatique sont remplacées ; celles que vous avez saisies à la main sont conservées.</p>
       <textarea id="fxText" placeholder="Collez ici le contenu de app_base.json"></textarea>
@@ -255,6 +264,9 @@ input[type=range]{padding:0;height:34px}
 </div>
 
 <script>
+const CLIENT=true;
+const BASE=''; /* true = version clients (Matchs à venir + Résultats seulement) */
+if(CLIENT)document.body.classList.add('client');
 /* ===================== DONNÉES ===================== */
 // Modifiable : liste des championnats (id, nom, pays, moyenne xG/équipe, force relative)
 const LEAGUES=[
@@ -600,6 +612,7 @@ function renderOU(){
 
 /* ===================== INTERFACE ===================== */
 function goTab(t){
+  if(CLIENT&&t!=='fix'&&t!=='res')t='fix';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   ['calc','fix','base','set','res'].forEach(x=>$('#tab-'+x).hidden=(x!==t));
   if(t==='fix')renderFixtures();
@@ -802,7 +815,7 @@ function analyseHtml(f){
 }
 function renderFixtures(){
   $('#fxGen').textContent=FIX.gen?('base du '+FIX.gen):'';
-  $('#fxSrc').textContent=FIX.src==='db'?'Source : votre base importée (Python).':'Source : données intégrées au '+SNAP.gen+' (xG estimés à partir des tirs sur 5 saisons, source football-data.co.uk, matchs récents pondérés). Heures en UTC.';
+  $('#fxSrc').textContent=CLIENT?(FIX.gen?'Données mises à jour le '+FIX.gen+'. Heures en UTC.':''):FIX.src==='db'?'Source : votre base importée (Python).':'Source : données intégrées au '+SNAP.gen+' (xG estimés à partir des tirs sur 5 saisons, source football-data.co.uk, matchs récents pondérés). Heures en UTC.';
   if(!FIX.list.length){$('#fxList').innerHTML='<div class="empty">Aucun match importé pour l\'instant.</div>';return}
   const sc=$('#fxComp'),sd=$('#fxDay');
   if(!sc.dataset.gen||sc.dataset.gen!==FIX.gen+FIX.src){
@@ -901,7 +914,7 @@ compute();
 renderFixtures();
 /* Version hébergée : charge data.json (mis à jour chaque jour par GitHub Actions) */
 (async function(){try{
-  const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const r=await fetch(BASE+'data.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;
   const t=await r.text();JSON.parse(t);
   $('#fxText').value=t;$('#fxGo').onclick();$('#fxMsg').textContent='';
 }catch(e){}})();
@@ -926,10 +939,10 @@ function renderRes(){
   $('#rsList').innerHTML=h||'<div class="empty">Aucun match.</div>';
 }
 ['#rsQ','#rsF'].forEach(x=>$(x).addEventListener('input',renderRes));
-(async function(){try{const r=await fetch('suivi.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;SUIVI=await r.json();renderRes()}catch(e){}})();
+(async function(){try{const r=await fetch(BASE+'suivi.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;SUIVI=await r.json();renderRes()}catch(e){}})();
 /* Fiabilité : lecture de backtest.json (version hébergée) */
 (async function(){try{
-  const r=await fetch('backtest.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const b=await r.json();
+  const r=await fetch(BASE+'backtest.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const b=await r.json();
   if(!b||!b.matchs_testes)return;
   const gain=(1-b.logloss_modele/b.logloss_reference)*100;
   $('#btGen').textContent=b.genere;
@@ -944,6 +957,8 @@ function renderRes(){
    '<p class="note">Plus « prévu » et « réel » sont proches, plus les pourcentages sont fiables. Ces conseils sont à reporter à la main dans Réglages.</p>';
   $('#btCard').hidden=false;
 }catch(e){}})();
+
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
