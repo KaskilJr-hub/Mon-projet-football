@@ -83,7 +83,7 @@ input[type=range]{padding:0;height:34px}
       <h2>Résultats des matchs terminés <span class="pill" id="rsGen"></span></h2>
       <div id="rsAgr"><div class="empty">Cet onglet se remplit sur la version hébergée (GitHub), après la mise à jour quotidienne.</div></div>
       <div class="grid" style="margin-top:10px"><div><label for="rsQ">Rechercher une équipe</label><input id="rsQ" type="text"></div>
-      <div><label for="rsF">Afficher</label><select id="rsF"><option value="">Tous les matchs</option><option value="c">Paris conseillés seulement</option><option value="x">Paris perdus seulement</option></select></div></div>
+      <div><label for="rsF">Afficher</label><select id="rsF"><option value="">Tous les matchs</option><option value="c">Avec un pronostic sûr</option><option value="x">Avec au moins un pronostic perdu</option></select></div></div>
       <div id="rsList"></div>
     </div>
   </section>
@@ -751,22 +751,37 @@ function scoresCond(an){
   const ok=k==='W'?(i,j)=>i>j:k==='L'?(i,j)=>i<j:(i,j)=>i===j;
   return an.top.filter(x=>ok(x[0],x[1])).slice(0,3).map(x=>[x[0],x[1],x[2]]);
 }
+const NIV=[['sur','Sûr',0.78,0.92,0.84],['70','70 %',0.66,0.77,0.71],['60','60 %',0.55,0.65,0.60]];
 function jsPick(c){
-  const an=c.an,M=[['Victoire domicile',an.W],['Match nul',an.D],['Victoire extérieur',an.L],['Double chance 1N',an.W+an.D],['Double chance N2',an.D+an.L],['Double chance 12',an.W+an.L],
-   ['Les deux équipes marquent',an.btts],['Une équipe ne marque pas',1-an.btts],['Domicile marque au moins 1 but',1-an.p1[0]],['Extérieur marque au moins 1 but',1-an.p2[0]]];
-  [0.5,1.5,2.5,3.5,4.5].forEach(g=>{const o=over(an.tot,g);M.push(['Plus de '+String(g).replace('.',',')+' buts',o],['Moins de '+String(g).replace('.',',')+' buts',1-o])});
-  const ok=M.filter(m=>m[1]>=0.55&&m[1]<=0.90).sort((x,y)=>y[1]-x[1]);
-  const best=M.filter(m=>m[1]<=0.90).sort((x,y)=>y[1]-x[1])[0];
-  return {pari:ok.length?{label:ok[0][0],p:ok[0][1],raison:'estimation de base, sans les points forts'}:null,meilleur:{label:best[0],p:best[1]}};
+  const an=c.an,fm=x=>String(x).replace('.',','),M=[];
+  const add=(f,l,p)=>M.push({f,l,p});
+  add('R','Victoire domicile',an.W);add('R','Victoire extérieur',an.L);add('R','Double chance 1N',an.W+an.D);add('R','Double chance N2',an.D+an.L);add('R','Pas de match nul (12)',an.W+an.L);
+  add('B','Les deux équipes marquent',an.btts);add('B','Une équipe ne marque pas',1-an.btts);
+  add('T1','Domicile marque au moins 1 but',1-an.p1[0]);add('T2','Extérieur marque au moins 1 but',1-an.p2[0]);add('T1','Domicile marque 2 buts ou plus',over(an.p1,1.5));add('T2','Extérieur marque 2 buts ou plus',over(an.p2,1.5));
+  [0.5,1.5,2.5,3.5,4.5].forEach(g=>{const o=over(an.tot,g);add('G','Plus de '+fm(g)+' buts',o);add('G','Moins de '+fm(g)+' buts',1-o)});
+  [['C','corners','corners',1.3],['Y','cartons jaunes','yellow',1.05],['S','tirs cadrés','sot',1.25],['F','fautes','fouls',1.25]].forEach(([f,nom,k,vf])=>{
+    const mean=f==='Y'?c.yel:c.ms.a[k]+c.ms.b[k],d=conv(pmf(c.ms.a[k],vf),pmf(c.ms.b[k],vf)),m0=Math.floor(mean)+0.5;
+    [m0-2,m0-1,m0,m0+1,m0+2].forEach(l=>{if(l>0){const o=over(d,l);add(f,'Plus de '+fm(l)+' '+nom,o);add(f,'Moins de '+fm(l)+' '+nom,1-o)}});
+  });
+  const used=new Set(),tiers=[],pris=new Set();
+  NIV.forEach(([k,nom,lo,hi,cib])=>{
+    let cand=M.filter(m=>m.p>=lo&&m.p<=hi&&!pris.has(m.l));if(!cand.length)return;
+    const neuf=cand.filter(m=>!used.has(m.f));if(neuf.length)cand=neuf;
+    cand.sort((x,y)=>Math.abs(x.p-cib)-Math.abs(y.p-cib));const m=cand[0];used.add(m.f);pris.add(m.l);tiers.push({niveau:k,nom,label:m.l,p:m.p,raison:''});
+  });
+  let rc=M.filter(m=>m.p>=0.25&&m.p<=0.45&&!pris.has(m.l));const rn=rc.filter(m=>!used.has(m.f));if(rn.length)rc=rn;
+  rc.sort((x,y)=>y.p-x.p);const r=rc[0];
+  return {tiers,risque:r?{label:r.l,p:r.p,cote:Math.round(100/r.p)/100,raison:''}:null};
 }
 function pickHtml(f,c){
-  const p=f.pick||jsPick(c);let h='';
-  const sc=(p&&p.scores&&p.scores.length)?p.scores:scoresCond(c.an);
-  if(p){
-    h+=p.pari?'<div class="pari">🎯 Pari conseillé : <b>'+esc(p.pari.label)+'</b> — probabilité modèle '+pc(p.pari.p)+(p.pari.raison?' · '+esc(p.pari.raison):'')+'</div>'
-      :'<div class="pari no">Aucun pari assez probable (55 % minimum) sur ce match : mieux vaut passer. Option la moins risquée : <b>'+esc(p.meilleur.label)+'</b> ('+pc(p.meilleur.p)+')</div>';
-    if(p.prof&&(p.prof[0]||p.prof[1]))h+='<small>Points forts — '+esc(c.a.name)+' : '+esc(p.prof[0]||'dans la moyenne')+' · '+esc(c.b.name)+' : '+esc(p.prof[1]||'dans la moyenne')+'</small><br>';
-  }
+  const p=f.pick&&f.pick.tiers?f.pick:Object.assign({},f.pick||{},jsPick(c));let h='';
+  const col={sur:'var(--ac)',70:'var(--ac2)',60:'var(--mu)'};
+  if(p.tiers.length){
+    h+='<div class="pari"><div style="margin-bottom:4px"><b>3 pronostics</b></div>'+p.tiers.map(t=>'<div style="margin:3px 0"><span class="sp" style="border:1px solid '+col[t.niveau]+'">'+esc(t.nom)+'</span><b>'+esc(t.label)+'</b> · '+pc(t.p)+(t.raison?'<br><small>'+esc(t.raison)+'</small>':'')+'</div>').join('')+'</div>';
+  }else h+='<div class="pari no">Aucun pronostic assez probable sur ce match : mieux vaut passer.</div>';
+  if(p.risque)h+='<div class="pari" style="border-color:var(--bad);background:rgba(255,107,107,.10)">Pari risqué : <b>'+esc(p.risque.label)+'</b> · '+pc(p.risque.p)+' · cote estimée ≈ <b>'+fx(p.risque.cote,2)+'</b>'+(p.risque.raison?'<br><small>'+esc(p.risque.raison)+'</small>':'')+'</div>';
+  if(p.prof&&(p.prof[0]||p.prof[1]))h+='<small>Points forts — '+esc(c.a.name)+' : '+esc(p.prof[0]||'dans la moyenne')+' · '+esc(c.b.name)+' : '+esc(p.prof[1]||'dans la moyenne')+'</small><br>';
+  const sc=(p.scores&&p.scores.length)?p.scores:scoresCond(c.an);
   h+='<small>Scores les plus probables (si '+(c.an.W>=c.an.D&&c.an.W>=c.an.L?'victoire domicile':c.an.L>=c.an.D?'victoire extérieur':'match nul')+') :</small> '+sc.map(x=>'<span class="sp">'+x[0]+'-'+x[1]+' · '+pc(x[2])+'</span>').join('')+'<br>';
   return h;
 }
@@ -883,17 +898,17 @@ function renderRes(){
   if(!SUIVI)return;
   const a=SUIVI.agregat,t=x=>x.n?'<b>'+x.pct+' %</b> ('+x.ok+'/'+x.n+')':'—';
   $('#rsGen').textContent=SUIVI.generated;
-  $('#rsAgr').innerHTML='<table><tr><td>Paris conseillés réussis ('+a.jours+' derniers jours)</td><td>'+t(a.pari_conseille)+'</td></tr><tr><td>Bon résultat 1/N/2</td><td>'+t(a.issue_1x2)+'</td></tr><tr><td>Score exact (1er choix)</td><td>'+t(a.score_exact)+'</td></tr><tr><td>Score exact dans les 3 propositions</td><td>'+t(a.score_dans_top3)+'</td></tr></table><p class="note">Le « pari conseillé » est choisi parmi les marchés probables (55 % minimum) en favorisant ceux qui collent aux points forts des deux équipes. Le 1/N/2 et le score exact restent par nature difficiles : ne comptez pas dessus à 80 %.</p>';
+  $('#rsAgr').innerHTML='<table><tr><td>Pronostic « sûr » ('+a.jours+' derniers jours)</td><td>'+t(a.niveau_sur||a.pari_conseille)+'</td></tr>'+(a.niveau_70?'<tr><td>Pronostic « 70 % »</td><td>'+t(a.niveau_70)+'</td></tr><tr><td>Pronostic « 60 % »</td><td>'+t(a.niveau_60)+'</td></tr><tr><td>Pari risqué</td><td>'+t(a.risque)+'</td></tr>':'')+'<tr><td>Bon résultat 1/N/2</td><td>'+t(a.issue_1x2)+'</td></tr><tr><td>Score exact (1er choix)</td><td>'+t(a.score_exact)+'</td></tr><tr><td>Score exact dans les 3 propositions</td><td>'+t(a.score_dans_top3)+'</td></tr></table><p class="note">Trois pronostics par match (sûr, 70 %, 60 %) sur des marchés variés, choisis selon les points forts des équipes et leurs 5 derniers matchs, plus un pari risqué à cote élevée. Le 1/N/2 et le score exact restent par nature difficiles : ne comptez pas dessus à 80 %.</p>';
   const q=$('#rsQ').value.trim().toLowerCase(),f=$('#rsF').value;let h='',day='';
   SUIVI.matchs.forEach(m=>{
     if(q&&!(m.home+' '+m.away).toLowerCase().includes(q))return;
-    if(f==='c'&&!m.conseille)return;if(f==='x'&&m.ok!==false)return;
+    if(f==='c'&&!m.conseille)return;if(f==='x'&&!(m.tiers&&m.tiers.some(t=>t.ok===false)))return;
     if(m.date!==day){day=m.date;h+='<h2 style="margin-top:12px;font-size:14px;color:var(--mu)">'+esc(m.date)+'</h2>'}
     const S2=m.stats,v=(x,i)=>x[i]==null?'–':x[i];
     h+='<div class="rs"><small>'+esc(m.comp)+'</small><div><b>'+esc(m.home)+'</b> <span class="sc">'+m.gh+' - '+m.ga+'</span> <b>'+esc(m.away)+'</b></div>'+
      '<small>Tirs '+v(S2.tirs,0)+'-'+v(S2.tirs,1)+' · Cadrés '+v(S2.cadres,0)+'-'+v(S2.cadres,1)+' · Corners '+v(S2.corners,0)+'-'+v(S2.corners,1)+' · Jaunes '+v(S2.jaunes,0)+'-'+v(S2.jaunes,1)+' · Fautes '+v(S2.fautes,0)+'-'+v(S2.fautes,1)+'</small><br>'+
-     '<small>'+(m.conseille?'Pari conseillé':'Option prudente')+' : '+esc(m.pari)+' ('+pc(m.p)+') → '+(m.ok===true?'<span class="ok">✓ gagné</span>':m.ok===false?'<span class="ko">✗ perdu</span>':'non vérifiable')+
-     ' · Score prévu '+(m.prevu?m.prevu[0]+'-'+m.prevu[1]:'–')+(m.score_ok?' <span class="ok">✓</span>':'')+(m.retro?' · recalculé a posteriori':'')+'</small></div>';
+     ''+(m.tiers&&m.tiers.length?m.tiers.map(t=>'<small>'+esc(t.nom)+' : '+esc(t.label)+' ('+pc(t.p)+') '+(t.ok===true?'<span class="ok">✓</span>':t.ok===false?'<span class="ko">✗</span>':'?')+'</small>').join('<br>')+'<br>':'')+(m.risque?'<small>Risqué : '+esc(m.risque.label)+' (cote ≈ '+fx(m.risque.cote,2)+') '+(m.risque.ok===true?'<span class="ok">✓</span>':m.risque.ok===false?'<span class="ko">✗</span>':'?')+'</small><br>':'')+
+     '<small>Score prévu '+(m.prevu?m.prevu[0]+'-'+m.prevu[1]:'–')+(m.score_ok?' <span class="ok">✓</span>':'')+(m.retro?' · recalculé a posteriori':'')+'</small></div>';
   });
   $('#rsList').innerHTML=h||'<div class="empty">Aucun match.</div>';
 }

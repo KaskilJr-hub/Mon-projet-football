@@ -75,6 +75,15 @@ def jour(s):
         try: return dt.datetime.strptime(s.strip(), f).date()
         except: pass
 
+def forme(lst):
+    """moyennes sur les 5 derniers matchs (forme du moment)."""
+    l = sorted(lst, key=lambda x: x[0])[-5:]
+    if len(l) < 3: return {}
+    def m(i):
+        v = [x[i] for x in l if x[i] is not None]
+        return round(sum(v)/len(v), 2) if len(v) >= 3 else None
+    return {k: v for k, v in (("xgf", m(1)), ("xga", m(2)), ("corF", m(3)), ("sotF", m(4)), ("foul", m(5)), ("yel", m(6))) if v is not None}
+
 def forces(matchs, ref):
     today = ref
     matchs = [m for m in matchs if m[1] < ref]
@@ -82,7 +91,7 @@ def forces(matchs, ref):
         if st is None or s is None: return buts
         return XG_CADRE*st + XG_AUTRE*max(s-st, 0)
     acc = collections.defaultdict(lambda: collections.defaultdict(float))
-    last = {}
+    last = {}; rec = collections.defaultdict(list)
     for lg, d, h, a, gh, ga, r in matchs:
         w = 0.5 ** (max((today-d).days, 0)/DEMI_VIE)
         for eq, buts, enc, pre in ((h, gh, ga, "H"), (a, ga, gh, "A")):
@@ -95,11 +104,13 @@ def forces(matchs, ref):
             for nom, v in (("tirs", sh), ("cad", st), ("cor", fl(r.get(pre+"C"))), ("fau", fl(r.get(pre+"F"))), ("jau", fl(r.get(pre+"Y")))):
                 if v is not None: g[nom] += w*v; g[nom+"_w"] += w
             last[k] = max(last.get(k, d), d)
+            rec[k].append((d, xg(st, sh, buts), xg(ost, osh, enc), fl(r.get(pre+"C")), st, fl(r.get(pre+"F")), fl(r.get(pre+"Y"))))
     equipes = []
     for (lg, eq), g in acc.items():
         if (today-last[(lg, eq)]).days > 200: continue
         equipes.append(dict(lg=lg, nom=eq, w=g["w"], xgf=g["xgf"]/g["w"], xga=g["xga"]/g["w"],
-            ex={k2: round(g[k1]/g[k1+"_w"], 2) for k1, k2 in (("tirs","shF"),("cad","sotF"),("cor","corF"),("fau","foul"),("jau","yel")) if g.get(k1+"_w")}))
+            ex={k2: round(g[k1]/g[k1+"_w"], 2) for k1, k2 in (("tirs","shF"),("cad","sotF"),("cor","corF"),("fau","foul"),("jau","yel")) if g.get(k1+"_w")},
+            rec=forme(rec[(lg, eq)])))
     for lg in TOUS:
         ts = [t for t in equipes if t["lg"] == lg]
         if not ts: continue
@@ -112,13 +123,18 @@ def forces(matchs, ref):
 FENETRE = 21   # jours de matchs passés évalués dans l'onglet Résultats
 
 def pronostiquer(t1, t2, ligue, moy):
-    """t1, t2 : équipes (dict xgf/xga/ex) ; moy = moyenne de buts par équipe de la ligue."""
+    """Mélange 75 % saison pondérée + 25 % forme des 5 derniers matchs."""
+    def eff(t, k, ex=False):
+        v = (t.get("ex") or {}).get(k) if ex else t.get(k)
+        r = (t.get("rec") or {}).get(k)
+        return v if r is None or v is None else 0.75*v + 0.25*r
     ma = sum(t["xga"] for t in ligue)/len(ligue)
-    l1 = t1["xgf"]*t2["xga"]/ma*1.10; l2 = t2["xgf"]*t1["xga"]/ma*0.90
-    c = (t1["ex"].get("corF"), t2["ex"].get("corF")); y = (t1["ex"].get("yel"), t2["ex"].get("yel"))
-    cor = sum(c) if all(c) else None; jau = sum(y) if all(y) else None
+    l1 = eff(t1, "xgf")*eff(t2, "xga")/ma*1.10; l2 = eff(t2, "xgf")*eff(t1, "xga")/ma*0.90
+    def tot(k):
+        a, b = eff(t1, k, True), eff(t2, k, True)
+        return (a + b) if a and b else None
     forts = pronos.profil_brut(t1, ligue)[:2] + pronos.profil_brut(t2, ligue)[:2]
-    p = pronos.predire(l1, l2, cor, jau, forts=forts)
+    p = pronos.predire(l1, l2, tot("corF"), tot("yel"), tot("sotF"), tot("foul"), forts=forts)
     p["prof"] = [pronos.profil(t1, ligue), pronos.profil(t2, ligue)]
     return p
 
@@ -140,20 +156,27 @@ def suivi_calcul(matchs, today, predictions):
         ch, ca = fl(r.get("HC")), fl(r.get("AC")); yh, ya = fl(r.get("HY")), fl(r.get("AY"))
         sh, sa = fl(r.get("HST")), fl(r.get("AST"))
         pari = p.get("pari") or p.get("meilleur")
-        ok = pronos.evaluer(pari["id"], gh, ga, ch, ca, yh, ya)
+        fh_, fa_ = fl(r.get("HF")), fl(r.get("AF"))
+        ev = lambda mid: pronos.evaluer(mid, gh, ga, ch, ca, yh, ya, sh, sa, fh_, fa_)
+        ok = ev(pari["id"])
+        tiers = [dict(niveau=t["niveau"], nom=t["nom"], label=t["label"], p=t["p"], ok=ev(t["id"])) for t in p.get("tiers", [])]
+        rq = p.get("risque"); risque = dict(label=rq["label"], p=rq["p"], cote=rq["cote"], ok=ev(rq["id"])) if rq else None
         issue = "W" if gh > ga else ("L" if gh < ga else "D")
         sc = [[x[0], x[1]] for x in p.get("scores", [])]
         lignes.append(dict(date=d.isoformat(), comp=NOMS.get(lg, lg), home=h, away=a, gh=int(gh), ga=int(ga),
             stats=dict(tirs=[fl(r.get("HS")), fl(r.get("AS"))], cadres=[sh, sa], corners=[ch, ca], jaunes=[yh, ya], fautes=[fl(r.get("HF")), fl(r.get("AF"))]),
             pari=pari["label"], p=pari["p"], conseille=bool(p.get("pari")), ok=ok, retro=bool(p.get("retro")),
             issue_ok=(p["issue"] == issue), score_ok=([int(gh), int(ga)] in sc[:1]), score_top3=([int(gh), int(ga)] in sc),
-            prevu=sc[0] if sc else None, xg=[p["l1"], p["l2"]]))
+            prevu=sc[0] if sc else None, xg=[p["l1"], p["l2"]], tiers=tiers, risque=risque))
     lignes.sort(key=lambda x: (x["date"], x["home"]), reverse=True)
     def taux(L, k):
         L = [x for x in L if x[k] is not None]
         return dict(n=len(L), ok=sum(1 for x in L if x[k]), pct=round(100*sum(1 for x in L if x[k])/len(L), 1) if L else None)
     cons = [x for x in lignes if x["conseille"]]
-    agr = dict(jours=FENETRE, matchs=len(lignes), pari_conseille=taux(cons, "ok"), meilleur_choix=taux(lignes, "ok"),
+    def par_niveau(cle):
+        return taux([dict(ok=t["ok"]) for x in lignes for t in x["tiers"] if t["niveau"] == cle], "ok")
+    agr = dict(jours=FENETRE, matchs=len(lignes), niveau_sur=par_niveau("sur"), niveau_70=par_niveau("70"), niveau_60=par_niveau("60"),
+               risque=taux([dict(ok=x["risque"]["ok"]) for x in lignes if x["risque"]], "ok"), pari_conseille=taux(cons, "ok"), meilleur_choix=taux(lignes, "ok"),
                issue_1x2=taux(lignes, "issue_ok"), score_exact=taux(lignes, "score_ok"), score_dans_top3=taux(lignes, "score_top3"))
     return dict(generated=today.strftime("%d/%m/%Y"), agregat=agr, matchs=lignes)
 
@@ -182,7 +205,7 @@ def main():
     ids = {}; teams = []
     for i, t in enumerate(equipes):
         tid = "db%s%03d" % (t["lg"], i); ids[(t["lg"], t["nom"])] = tid
-        teams.append(dict(id=tid, name=t["nom"], league=t["lg"], xgf=round(t["xgf"],3), xga=round(t["xga"],3), ex=t["ex"]))
+        teams.append(dict(id=tid, name=t["nom"], league=t["lg"], xgf=round(t["xgf"],3), xga=round(t["xga"],3), ex=t["ex"], rec=t.get("rec", {})))
     # matchs à venir (fixtures.csv de football-data.co.uk)
     fixtures = []
     for r in lire("fixtures.csv", "https://www.football-data.co.uk/fixtures.csv"):
