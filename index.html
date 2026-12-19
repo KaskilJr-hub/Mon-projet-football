@@ -751,8 +751,16 @@ function scoresCond(an){
   const ok=k==='W'?(i,j)=>i>j:k==='L'?(i,j)=>i<j:(i,j)=>i===j;
   return an.top.filter(x=>ok(x[0],x[1])).slice(0,3).map(x=>[x[0],x[1],x[2]]);
 }
+function jsPick(c){
+  const an=c.an,M=[['Victoire domicile',an.W],['Match nul',an.D],['Victoire extérieur',an.L],['Double chance 1N',an.W+an.D],['Double chance N2',an.D+an.L],['Double chance 12',an.W+an.L],
+   ['Les deux équipes marquent',an.btts],['Une équipe ne marque pas',1-an.btts],['Domicile marque au moins 1 but',1-an.p1[0]],['Extérieur marque au moins 1 but',1-an.p2[0]]];
+  [0.5,1.5,2.5,3.5,4.5].forEach(g=>{const o=over(an.tot,g);M.push(['Plus de '+String(g).replace('.',',')+' buts',o],['Moins de '+String(g).replace('.',',')+' buts',1-o])});
+  const ok=M.filter(m=>m[1]>=0.55&&m[1]<=0.90).sort((x,y)=>y[1]-x[1]);
+  const best=M.filter(m=>m[1]<=0.90).sort((x,y)=>y[1]-x[1])[0];
+  return {pari:ok.length?{label:ok[0][0],p:ok[0][1],raison:'estimation de base, sans les points forts'}:null,meilleur:{label:best[0],p:best[1]}};
+}
 function pickHtml(f,c){
-  const p=f.pick;let h='';
+  const p=f.pick||jsPick(c);let h='';
   const sc=(p&&p.scores&&p.scores.length)?p.scores:scoresCond(c.an);
   if(p){
     h+=p.pari?'<div class="pari">🎯 Pari conseillé : <b>'+esc(p.pari.label)+'</b> — probabilité modèle '+pc(p.pari.p)+(p.pari.raison?' · '+esc(p.pari.raison):'')+'</div>'
@@ -762,13 +770,15 @@ function pickHtml(f,c){
   h+='<small>Scores les plus probables (si '+(c.an.W>=c.an.D&&c.an.W>=c.an.L?'victoire domicile':c.an.L>=c.an.D?'victoire extérieur':'match nul')+') :</small> '+sc.map(x=>'<span class="sp">'+x[0]+'-'+x[1]+' · '+pc(x[2])+'</span>').join('')+'<br>';
   return h;
 }
+function passe(f){const n=new Date(),t=n.toISOString().slice(0,10),nm=n.getUTCHours()*60+n.getUTCMinutes();
+  if(f.date<t)return true;if(f.date>t)return false;const m=/^(\d\d):(\d\d)/.exec(f.time||'');return m?(+m[1]*60+ +m[2]+120<nm):false}
 function renderFixtures(){
   $('#fxGen').textContent=FIX.gen?('base du '+FIX.gen):'';
   $('#fxSrc').textContent=FIX.src==='db'?'Source : votre base importée (Python).':'Source : données intégrées au '+SNAP.gen+' (xG estimés à partir des tirs sur 5 saisons, source football-data.co.uk, matchs récents pondérés). Heures en UTC.';
   if(!FIX.list.length){$('#fxList').innerHTML='<div class="empty">Aucun match importé pour l\'instant.</div>';return}
   const sc=$('#fxComp'),sd=$('#fxDay');
   if(!sc.dataset.gen||sc.dataset.gen!==FIX.gen+FIX.src){
-    const cs=[...new Set(FIX.list.map(f=>f.compName))],ds=[...new Set(FIX.list.map(f=>f.date))];
+    const up=FIX.list.filter(f=>!passe(f)),cs=[...new Set(up.map(f=>f.compName))],ds=[...new Set(up.map(f=>f.date))];
     sc.innerHTML='<option value="">Toutes</option>'+cs.map(c=>'<option>'+esc(c)+'</option>').join('');
     sd.innerHTML='<option value="">Tous</option>'+ds.map(d=>'<option>'+esc(d)+'</option>').join('');
     sc.dataset.gen=FIX.gen+FIX.src;
@@ -776,6 +786,7 @@ function renderFixtures(){
   const fc=sc.value,fd=sd.value,q=$('#fxQ').value.trim().toLowerCase();
   let h='',day='',n=0;
   FIX.list.forEach((f,i)=>{
+    if(passe(f))return;
     const a=teamById(f.home),b=teamById(f.away);if(!a||!b)return;
     if(fc&&f.compName!==fc)return;if(fd&&f.date!==fd)return;
     if(q&&!(a.name+' '+b.name).toLowerCase().includes(q))return;
