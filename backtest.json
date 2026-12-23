@@ -1,60 +1,60 @@
 {
- "genere": "22/12/2026",
- "matchs_testes": 10984,
+ "genere": "23/12/2026",
+ "matchs_testes": 10941,
  "periode_jours": 730,
  "meilleur_h": 0.2,
  "meilleur_rho": -0.1,
  "logloss_modele": 1.0161,
- "logloss_reference": 1.0748,
+ "logloss_reference": 1.0747,
  "brier": 0.6084,
- "part_bon_pronostic": 0.499,
- "logloss_plus25": 0.6811,
- "logloss_btts": 0.6859,
+ "part_bon_pronostic": 0.5,
+ "logloss_plus25": 0.6809,
+ "logloss_btts": 0.6855,
  "buts_reels_par_match": 2.766,
  "buts_prevus_par_match": 2.815,
- "echelle_suggeree": 0.982,
+ "echelle_suggeree": 0.983,
  "etalonnage": [
   {
    "tranche": "10-20 %",
    "matchs": 158,
-   "prevu": 0.176,
-   "reel": 0.127
+   "prevu": 0.175,
+   "reel": 0.133
   },
   {
    "tranche": "20-30 %",
-   "matchs": 875,
+   "matchs": 880,
    "prevu": 0.261,
-   "reel": 0.15
+   "reel": 0.151
   },
   {
    "tranche": "30-40 %",
-   "matchs": 3315,
+   "matchs": 3314,
    "prevu": 0.359,
-   "reel": 0.321
+   "reel": 0.323
   },
   {
    "tranche": "40-50 %",
-   "matchs": 4359,
+   "matchs": 4324,
    "prevu": 0.446,
-   "reel": 0.462
+   "reel": 0.461
   },
   {
    "tranche": "50-60 %",
-   "matchs": 1671,
-   "prevu": 0.539,
-   "reel": 0.624
+   "matchs": 1662,
+   "prevu": 0.538,
+   "reel": 0.625
   },
   {
    "tranche": "60-70 %",
-   "matchs": 501,
-   "prevu": 0.641,
-   "reel": 0.792
+   "matchs": 500,
+   "prevu": 0.642,
+   "reel": 0.794
   },
   {
    "tranche": "70-80 %",
-   "matchs": 105,
+   "matchs": 103,
    "prevu": 0.733,
-   "reel": 0.876
+   "reel": 0.874
   }
  ]
 }
