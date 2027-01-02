@@ -1,10 +1,10 @@
 {
- "genere": "01/01/2027",
- "matchs_testes": 10918,
+ "genere": "02/01/2027",
+ "matchs_testes": 10905,
  "periode_jours": 730,
  "meilleur_h": 0.2,
  "meilleur_rho": -0.1,
- "logloss_modele": 1.016,
+ "logloss_modele": 1.0159,
  "logloss_reference": 1.075,
  "brier": 0.6083,
  "part_bon_pronostic": 0.5,
@@ -16,9 +16,9 @@
  "etalonnage": [
   {
    "tranche": "10-20 %",
-   "matchs": 155,
+   "matchs": 154,
    "prevu": 0.176,
-   "reel": 0.129
+   "reel": 0.13
   },
   {
    "tranche": "20-30 %",
@@ -28,33 +28,33 @@
   },
   {
    "tranche": "30-40 %",
-   "matchs": 3303,
+   "matchs": 3294,
    "prevu": 0.359,
-   "reel": 0.321
+   "reel": 0.322
   },
   {
    "tranche": "40-50 %",
    "matchs": 4325,
    "prevu": 0.446,
-   "reel": 0.461
+   "reel": 0.459
   },
   {
    "tranche": "50-60 %",
-   "matchs": 1653,
+   "matchs": 1654,
    "prevu": 0.539,
-   "reel": 0.626
+   "reel": 0.627
   },
   {
    "tranche": "60-70 %",
-   "matchs": 498,
+   "matchs": 493,
    "prevu": 0.641,
    "reel": 0.795
   },
   {
    "tranche": "70-80 %",
-   "matchs": 101,
-   "prevu": 0.733,
-   "reel": 0.871
+   "matchs": 102,
+   "prevu": 0.732,
+   "reel": 0.873
   }
  ]
 }
